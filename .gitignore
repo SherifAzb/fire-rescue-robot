@@ -3,3 +3,8 @@ __pycache__/
 .venv/
 .DS_Store
 tools_shots.py
+tools_mobile.py
+tools_check*.py
+.streamlit/secrets.toml
+screenshots/check*.png
+screenshots/board-*.png

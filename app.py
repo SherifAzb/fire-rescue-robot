@@ -1,12 +1,16 @@
 """Fire Rescue Robot - Streamlit web version of the AI course project."""
 
 import json
+import os
 import pathlib
 import time
 
 import streamlit as st
 
+import leaderboard as lb
 from game import ALGORITHMS, LEVELS, MOVES, FireRescue, RescueAgent, neighbors
+
+from html import escape as html_escape
 
 st.set_page_config(page_title="Fire Rescue Robot", page_icon="🚒", layout="wide")
 
@@ -82,6 +86,8 @@ html, body, [class*="css"], [data-testid="stAppViewContainer"] {
 @keyframes fr-pulse { 0%, 100% { box-shadow: 0 0 0 2px #d4af37, 0 0 10px rgba(47,125,246,.35); }
                       50% { box-shadow: 0 0 0 2px #f0d27a, 0 0 20px rgba(47,125,246,.7); } }
 
+.fr-carry::before { content: ''; position: absolute; top: -1px; right: -1px; width: 7px; height: 7px;
+                    border-radius: 50%; background: #f0d27a; box-shadow: 0 0 6px rgba(240,210,122,.9); }
 .fr-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 16px;
              margin: 12px auto 0; max-width: 780px; color: #8b95b3; font-size: .76rem; }
 .fr-legend span { display: inline-flex; align-items: center; gap: 6px; }
@@ -123,6 +129,50 @@ html, body, [class*="css"], [data-testid="stAppViewContainer"] {
            padding: 0 6px; color: #b9c2da; font-weight: 600; }
 .fr-key { display: inline-block; background: #0d1220; border: 1px solid #232c44;
           border-radius: 6px; padding: 1px 7px; font-size: .74rem; color: #b9c2da; }
+
+/* ---------------------------------------------------------------- motion */
+@keyframes fr-flicker {
+    0%, 100% { box-shadow: 0 0 8px rgba(229,57,53,.45); filter: brightness(1); }
+    50%      { box-shadow: 0 0 20px rgba(255,120,70,.8); filter: brightness(1.22); }
+}
+.fr-fire { animation: fr-flicker 1.5s ease-in-out infinite; }
+
+@keyframes fr-beacon { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.07); } }
+.fr-person { animation: fr-beacon 2.6s ease-in-out infinite; }
+.fr-person.fr-danger { background: radial-gradient(circle at 50% 35%, #ffd9a0, #ff9a4d 70%);
+                       box-shadow: 0 0 0 2px #ff6a52, 0 0 14px rgba(255,106,82,.65);
+                       animation: fr-beacon .9s ease-in-out infinite; }
+
+@keyframes fr-ring {
+    0%   { box-shadow: 0 0 0 2px #d4af37, 0 0 0 0 rgba(47,125,246,.55); }
+    100% { box-shadow: 0 0 0 2px #d4af37, 0 0 0 13px rgba(47,125,246,0); }
+}
+.fr-robot { animation: fr-ring 1.7s ease-out infinite; }
+
+@keyframes fr-trail { from { background-position: 0 0; } to { background-position: 12px 0; } }
+.fr-path { background-image: repeating-linear-gradient(90deg, #7b68c4 0 4px, #3b3263 4px 8px);
+           background-size: 12px 100%; animation: fr-trail 1.1s linear infinite; }
+
+.fr-board { position: relative; }
+.fr-board::after { content: ''; position: absolute; inset: 0; border-radius: inherit;
+                   pointer-events: none;
+                   box-shadow: inset 0 0 70px rgba(229,57,53,.10), inset 0 0 14px rgba(0,0,0,.55); }
+
+@keyframes fr-pop { from { opacity: 0; transform: translateY(6px) scale(.97); }
+                    to   { opacity: 1; transform: none; } }
+.fr-banner { animation: fr-pop .35s ease-out; }
+
+/* ---------------------------------------------------------------- leaderboard */
+.lb-row { display: grid; grid-template-columns: 22px 1fr auto; gap: 8px; align-items: center;
+          padding: 5px 6px; border-radius: 8px; font-size: .82rem; color: #b9c2da;
+          border-bottom: 1px dashed #232c44; }
+.lb-row:last-child { border-bottom: 0; }
+.lb-rank { color: #6f7a99; font-weight: 700; font-variant-numeric: tabular-nums; }
+.lb-name { color: #eef1f8; font-weight: 600; }
+.lb-sub { color: #6f7a99; font-size: .7rem; }
+.lb-pts { color: #f0d27a; font-weight: 700; font-variant-numeric: tabular-nums; }
+.lb-me { background: rgba(212,175,55,.10); border-bottom-color: transparent; }
+.lb-note { color: #5c6683; font-size: .68rem; margin-top: 8px; line-height: 1.35; }
 
 /* ---------------------------------------------------------------- widgets */
 .stButton > button {
@@ -234,6 +284,54 @@ st.session_state.setdefault('mode', 'Manual')
 if 'game' not in st.session_state:
     new_game()
 
+st.session_state.setdefault('muted', False)
+st.session_state.setdefault('player_name', '')
+
+
+def toggle_mute():
+    st.session_state.muted = not st.session_state.muted
+
+
+def points(saved, turns, dead):
+    """Score for one finished game."""
+    return saved * 1000 + max(0, 300 - turns) * 5 + (0 if dead else 250)
+
+
+def github_token():
+    try:
+        tok = st.secrets.get('GITHUB_TOKEN', '')
+    except Exception:
+        tok = ''
+    return tok or os.environ.get('GITHUB_TOKEN', '')
+
+
+def leaderboard_rows(force=False):
+    if force or 'lb_rows' not in st.session_state:
+        rows, _sha, err = lb.load(github_token())
+        st.session_state.lb_rows = rows
+        st.session_state.lb_err = err
+    return st.session_state.lb_rows, st.session_state.lb_err
+
+
+def submit_score(name, game, key):
+    name = ' '.join((name or '').split())[:16]
+    if not name:
+        st.warning('Type a name first.')
+        return
+    row = {'name': name, 'points': points(game.saved, game.turn, game.dead),
+           'saved': game.saved, 'total': game.total, 'turns': game.turn,
+           'level': st.session_state.level, 'mode': st.session_state.mode,
+           'algo': st.session_state.algo, 'ts': int(time.time())}
+    rows, err = lb.add(row, github_token())
+    if err:
+        st.error('Could not save the score (' + err + '). Try again in a moment.')
+        return
+    st.session_state.lb_rows = rows
+    st.session_state.lb_err = None
+    st.session_state.saved_for = key
+    st.session_state.last_saved = row['ts']
+    st.rerun(scope='fragment')
+
 
 def move(key):
     g = st.session_state.game
@@ -314,24 +412,32 @@ def board_html(g, path):
                 cls += ' fr-fire'
             elif pos == g.robot:
                 cls += ' fr-robot'
+                if g.carrying:
+                    cls += ' fr-carry'
                 inner = 'R+P' if g.carrying else 'R'
             elif pos == g.exit:
                 cls += ' fr-exit'
                 inner = 'EXIT'
             elif pos in g.people:
                 cls += ' fr-person'
+                eta = times.get(pos)
+                if eta is not None and eta - g.turn <= g.fire_delay * 2:
+                    cls += ' fr-danger'
                 inner = f'P{g.ids[pos]}'
             elif pos in path:
                 cls += ' fr-path'
             if (pos not in g.walls and pos not in g.fire and pos not in g.people
                     and pos in times and 0 < times[pos] - g.turn <= g.fire_delay * 2):
                 inner += f'<span class="fr-eta">{times[pos] - g.turn}</span>'
-            cells.append(f'<div class="{cls}">{inner}</div>')
+            style_attr = ''
+            if 'fr-fire' in cls:
+                style_attr = f' style="animation-delay:-{((r * 7 + c * 3) % 15) / 10:.1f}s"'
+            cells.append(f'<div class="{cls}"{style_attr}>{inner}</div>')
     style = f"grid-template-columns: repeat({g.cols}, 1fr);"
     return f'<div class="fr-board" style="{style}">{"".join(cells)}</div>'
 
 
-def hud_html(g, agent_mode, agent):
+def hud_html(g, agent_mode, agent, muted, hint_len):
     pct = min(100, round(g.turn / 300 * 100, 1))
     items = [('Turn', f'{g.turn}<em> / 300</em>'),
              ('Rescued', f'{g.saved}<em> of {g.total}</em>'),
@@ -342,7 +448,12 @@ def hud_html(g, agent_mode, agent):
     chips = ''.join(f'<div class="hud-item"><span class="hud-k">{k}</span>'
                     f'<span class="hud-v{" hot" if k == "Lost" and g.lost else ""}">{v}</span></div>'
                     for k, v in items)
-    return f'<div class="hud">{chips}</div><div class="hud-bar"><i style="width:{pct}%"></i></div>'
+    state = (f'<div data-fr-state data-turn="{g.turn}" data-saved="{g.saved}" data-lost="{g.lost}"'
+             f' data-over="{1 if g.over else 0}" data-dead="{1 if g.dead else 0}"'
+             f' data-total="{g.total}" data-carry="{1 if g.carrying else 0}"'
+             f' data-hint="{hint_len}" data-muted="{1 if muted else 0}" hidden></div>')
+    return (f'<div class="hud">{chips}</div><div class="hud-bar"><i style="width:{pct}%"></i></div>'
+            f'{state}')
 
 
 @st.fragment
@@ -359,7 +470,8 @@ def game_panel():
     if st.session_state.auto_run and not agent_mode:
         st.session_state.auto_run = False
 
-    st.markdown(hud_html(game, agent_mode, agent), unsafe_allow_html=True)
+    st.markdown(hud_html(game, agent_mode, agent, st.session_state.muted,
+                         len(st.session_state.hint_path)), unsafe_allow_html=True)
 
     col_board, col_side = st.columns([2.35, 1], gap='large')
 
@@ -368,17 +480,20 @@ def game_panel():
         st.markdown(LEGEND, unsafe_allow_html=True)
 
         if game.over:
+            pts = points(game.saved, game.turn, game.dead)
             trapped = game.total - game.saved - game.lost
             extra = f' {trapped} left inside.' if trapped > 0 else ''
             if game.dead:
-                st.markdown('<div class="fr-banner fr-lose">The robot burned. Try another map '
-                            'or a different algorithm.</div>', unsafe_allow_html=True)
+                st.markdown(f'<div class="fr-banner fr-lose">The robot burned. Score {pts}. '
+                            'Try another map or a different algorithm.</div>',
+                            unsafe_allow_html=True)
             elif game.saved == game.total:
                 st.markdown(f'<div class="fr-banner fr-win">Mission complete — all {game.total} '
-                            f'people rescued in {game.turn} turns.</div>', unsafe_allow_html=True)
+                            f'people rescued in {game.turn} turns. Score {pts}.</div>',
+                            unsafe_allow_html=True)
             else:
                 st.markdown(f'<div class="fr-banner fr-over">Mission over — rescued {game.saved} '
-                            f'of {game.total} in {game.turn} turns.{extra}</div>',
+                            f'of {game.total} in {game.turn} turns. Score {pts}.{extra}</div>',
                             unsafe_allow_html=True)
 
     with col_side:
@@ -407,7 +522,7 @@ def game_panel():
                               disabled=agent_mode or game.over)
 
             with st.container(key='actions'):
-                b1, b2, b3 = st.columns(3)
+                b1, b2, b3, b4 = st.columns([1, 1, 1, .52])
                 with b1:
                     st.button('Hint', key='hint_btn', on_click=show_hint,
                               use_container_width=True,
@@ -418,6 +533,10 @@ def game_panel():
                 with b3:
                     st.button('New map', key='new_map', on_click=next_map,
                               use_container_width=True, disabled=st.session_state.auto_run)
+                with b4:
+                    st.button('🔇' if st.session_state.muted else '🔊', key='mute',
+                              on_click=toggle_mute, use_container_width=True,
+                              help='Sound on or off (M)')
 
             if agent_mode:
                 label = 'Pause' if st.session_state.auto_run else 'Run agent'
@@ -440,12 +559,47 @@ def game_panel():
         st.markdown(f'<div class="fr-card"><h4>Rescue priority</h4>{prio}</div>',
                     unsafe_allow_html=True)
 
+        rows, lb_err = leaderboard_rows()
+        ranked = sorted(rows, key=lambda r: (-int(r.get('points', 0) or 0),
+                                             int(r.get('turns', 999) or 999)))
+        last = st.session_state.get('last_saved')
+        body = ''
+        for i, r in enumerate(ranked[:6], 1):
+            mine = ' lb-me' if last and r.get('ts') == last else ''
+            body += (f'<div class="lb-row{mine}"><span class="lb-rank">{i}</span>'
+                     f'<span><span class="lb-name">{html_escape(str(r.get("name", ""))[:16])}</span>'
+                     f'<br><span class="lb-sub">{r.get("saved", 0)}/{r.get("total", 0)} rescued · '
+                     f'{r.get("turns", 0)} turns · '
+                     f'{html_escape(str(r.get("level", "")))}</span></span>'
+                     f'<span class="lb-pts">{int(r.get("points", 0) or 0)}</span></div>')
+        if not body:
+            body = ('<div class="lb-row"><span class="lb-rank">–</span>'
+                    '<span class="lb-sub">No scores yet. Finish a game and be the first.</span>'
+                    '<span></span></div>')
+        st.markdown('<div class="fr-card"><h4>Leaderboard</h4>' + body +
+                    '<div class="lb-note">Scores are saved to a public GitHub file, so they '
+                    'stay after the app restarts.</div></div>', unsafe_allow_html=True)
+        if lb_err:
+            st.caption('Leaderboard is offline right now — your result stays on this screen.')
+
+        if game.over:
+            game_key = (st.session_state.seed, st.session_state.level, st.session_state.algo,
+                        st.session_state.mode, game.turn, game.saved, game.lost)
+            if st.session_state.get('saved_for') == game_key:
+                st.caption('Your score is on the board.')
+            else:
+                with st.form('save_score'):
+                    name = st.text_input('Your name', max_chars=16, key='player_name',
+                                         placeholder='Type your name')
+                    if st.form_submit_button('Save score', use_container_width=True):
+                        submit_score(name, game, game_key)
+
         st.markdown(
             '<div class="fr-card fr-desktop-only"><h4>Keyboard</h4>'
             '<div class="fr-kbd">'
             '<span><i>↑</i><i>W</i>up</span><span><i>↓</i><i>S</i>down</span>'
             '<span><i>←</i><i>A</i>left</span><span><i>→</i><i>D</i>right</span>'
-            '<span><i>Space</i>wait</span><span><i>H</i>hint</span>'
+            '<span><i>Space</i>wait</span><span><i>H</i>hint</span><span><i>M</i>sound</span>'
             '</div></div>',
             unsafe_allow_html=True)
 
@@ -458,31 +612,136 @@ game_panel()
 
 # ---------------------------------------------------------------- keyboard
 # Uses e.code (physical key position) so it also works on a non-Latin keyboard layout.
-KEY_JS = """
+LIVE_JS = r"""
 <script>
 (function () {
-  if (window.__frKeyBound) return;
-  window.__frKeyBound = true;
-  var map = {ArrowUp: '▲', KeyW: '▲', ArrowDown: '▼', KeyS: '▼', ArrowLeft: '◀', KeyA: '◀',
-             ArrowRight: '▶', KeyD: '▶', Space: '⏸', KeyX: '⏸', KeyH: 'Hint'};
+  var p = window.parent;
+  if (!p || !p.document || p.__frLiveInjected) return;
+  p.__frLiveInjected = true;
+  var code = `
+(function () {
+  if (window.__frLive) return;
+  var S = window.__frLive = { ctx: null, muted: false, last: null };
+
+  function unlock() {
+    try {
+      if (!S.ctx) {
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) S.ctx = new AC();
+      }
+      if (S.ctx && S.ctx.state === 'suspended') { S.ctx.resume(); }
+    } catch (e) {}
+  }
+  ['pointerdown', 'touchstart', 'keydown'].forEach(function (ev) {
+    document.addEventListener(ev, unlock, true);
+  });
+
+  function tone(freq, at, dur, type, gain, sweep) {
+    if (!S.ctx) return;
+    var t0 = S.ctx.currentTime + at;
+    var o = S.ctx.createOscillator();
+    var g = S.ctx.createGain();
+    o.type = type || 'sine';
+    o.frequency.setValueAtTime(freq, t0);
+    if (sweep) { o.frequency.exponentialRampToValueAtTime(sweep, t0 + dur); }
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(gain, t0 + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g);
+    g.connect(S.ctx.destination);
+    o.start(t0);
+    o.stop(t0 + dur + 0.03);
+  }
+
+  var SOUNDS = {
+    move: function () { tone(392, 0, 0.09, 'triangle', 0.05, 300); },
+    pickup: function () { tone(523, 0, 0.08, 'sine', 0.05); tone(700, 0.07, 0.1, 'sine', 0.05); },
+    rescue: function () { tone(659, 0, 0.1, 'sine', 0.06); tone(880, 0.09, 0.1, 'sine', 0.06);
+                          tone(1175, 0.18, 0.18, 'sine', 0.06); },
+    lost: function () { tone(300, 0, 0.35, 'sawtooth', 0.05, 90); },
+    hint: function () { tone(988, 0, 0.06, 'sine', 0.035); },
+    win: function () { tone(523, 0, 0.12, 'triangle', 0.06); tone(659, 0.12, 0.12, 'triangle', 0.06);
+                       tone(784, 0.24, 0.12, 'triangle', 0.06); tone(1047, 0.36, 0.26, 'triangle', 0.06); },
+    lose: function () { tone(392, 0, 0.2, 'triangle', 0.06, 300); tone(196, 0.18, 0.45, 'triangle', 0.06, 110); }
+  };
+
+  function play(name) {
+    if (S.muted || !S.ctx) return;
+    var fn = SOUNDS[name];
+    if (fn) { try { fn(); } catch (e) {} }
+  }
+
+  function readState() {
+    var el = document.querySelector('[data-fr-state]');
+    if (!el) return null;
+    var d = el.dataset;
+    return {
+      turn: parseInt(d.turn, 10) || 0,
+      saved: parseInt(d.saved, 10) || 0,
+      lost: parseInt(d.lost, 10) || 0,
+      total: parseInt(d.total, 10) || 0,
+      hint: parseInt(d.hint, 10) || 0,
+      over: d.over === '1',
+      dead: d.dead === '1',
+      carry: d.carry === '1',
+      muted: d.muted === '1'
+    };
+  }
+
+  function check() {
+    var cur = readState();
+    if (!cur) return;
+    S.muted = cur.muted;
+    var prev = S.last;
+    S.last = cur;
+    if (!prev) return;
+    if (cur.over && !prev.over) { play(cur.saved >= cur.total ? 'win' : 'lose'); return; }
+    if (cur.saved > prev.saved) { play('rescue'); return; }
+    if (cur.lost > prev.lost) { play('lost'); return; }
+    if (cur.hint > prev.hint) { play('hint'); return; }
+    if (cur.turn > prev.turn) { play(cur.carry !== prev.carry ? 'pickup' : 'move'); }
+  }
+
+  var timer = null;
+  var obs = new MutationObserver(function () {
+    clearTimeout(timer);
+    timer = setTimeout(check, 40);
+  });
+  obs.observe(document.body, {
+    childList: true, subtree: true, attributes: true,
+    attributeFilter: ['data-turn', 'data-saved', 'data-lost', 'data-over', 'data-hint',
+                      'data-muted', 'data-carry']
+  });
+  setTimeout(check, 400);
+
+  var keys = { ArrowUp: '▲', KeyW: '▲', ArrowDown: '▼', KeyS: '▼', ArrowLeft: '◀', KeyA: '◀',
+               ArrowRight: '▶', KeyD: '▶', Space: '⏸', KeyX: '⏸', KeyH: 'Hint', KeyM: 'mute' };
   document.addEventListener('keydown', function (e) {
     if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
-    var t = e.target, tag = (t && t.tagName || '').toLowerCase();
-    if (tag === 'input' || tag === 'textarea' || tag === 'select' ||
-        (t && t.isContentEditable)) return;
-    var label = map[e.code];
+    var t = e.target, tag = ((t && t.tagName) || '').toLowerCase();
+    if (tag === 'input' || tag === 'textarea' || tag === 'select' || (t && t.isContentEditable)) return;
+    var label = keys[e.code];
     if (!label) return;
     var hit = Array.prototype.slice.call(document.querySelectorAll('button')).filter(function (b) {
-      return (b.innerText || '').trim() === label && !b.disabled;
+      var txt = (b.innerText || '').trim();
+      if (label === 'mute') return txt === '🔊' || txt === '🔇';
+      return txt === label && !b.disabled;
     });
     if (!hit.length) return;
-    e.preventDefault(); e.stopPropagation();
+    e.preventDefault();
+    e.stopPropagation();
     hit[hit.length - 1].click();
   }, true);
 })();
+`;
+  var el = p.document.createElement('script');
+  el.textContent = code;
+  (p.document.body || p.document.documentElement).appendChild(el);
+})();
 </script>
 """
-st.html(KEY_JS, unsafe_allow_javascript=True)
+
+st.iframe(LIVE_JS, height=1)
 
 # ---------------------------------------------------------------- explainer
 with st.expander('How the game works (algorithms and the agent)'):

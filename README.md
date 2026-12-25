@@ -52,8 +52,9 @@ Small numbers in the corners are the turn on which the fire reaches that cell.
 
 ## How to play
 
-**Manual mode.** Move with the arrow keys or `W A S D`, `Space` (or `X`) to wait one turn, and `H` to
-ask the agent for a safe route. On a phone, use the on-screen arrow pad.
+**Manual mode.** Move with the arrow keys or `W A S D`, `Space` (or `X`) to wait one turn, `H` to ask
+the agent for a safe route, and `M` to mute the sound. On a phone, use the on-screen arrow pad and the
+🔊 button beside *New map*.
 
 **Agent mode.** Switch the mode to *Agent*, choose an algorithm, and press *Run agent* to watch it play,
 or *Single step* to advance one turn at a time.
@@ -66,6 +67,31 @@ or *Single step* to advance one turn at a time.
 | Algorithm | Which search the agent uses: BFS, DFS or Greedy |
 | Map seed | Regenerates the same map, so a case can be reproduced or compared |
 | New map | Jumps to a fresh map |
+
+---
+
+## Sound and the leaderboard
+
+**Sound.** Moving, picking someone up, a rescue, a person lost to the fire, the win and the loss each
+have a short sound. They are synthesised in the browser with the Web Audio API, so there are no audio
+files to download and nothing to load. Browsers block audio until the page has been touched, so the
+first tap or key press turns it on; the 🔊 button (or `M`) mutes everything.
+
+**Leaderboard.** When a mission ends, type your name and press *Save score*. The score is
+
+```
+points = people rescued × 1000 + (300 − turns) × 5 + 250 if the robot survived
+```
+
+and the entry keeps your name, points, people rescued, turns, level and mode. Entries are written to
+[`scores.json`](https://github.com/SherifAzb/fire-rescue-leaderboard/blob/main/scores.json) in a separate
+public repository through the GitHub API, so the table is shared by everyone who plays and survives app
+restarts and redeploys — it is real storage, not a placeholder. The app reads the same file to show the
+top six. If GitHub cannot be reached the card says so and the result stays on the screen; nothing is
+faked.
+
+The app needs one secret for this, `GITHUB_TOKEN`, with contents write access to that repository.
+Without it the leaderboard shows as offline and the game still plays.
 
 ---
 
@@ -140,6 +166,7 @@ priorities and the same expanded-cell counter.
 ```
 fire-rescue-robot/
 ├── app.py                      # web version (Streamlit)
+├── leaderboard.py              # persistent leaderboard (GitHub-backed JSON file)
 ├── game.py                     # game engine + BFS / DFS / Greedy
 ├── analysis.py                 # algorithm comparison over 100 maps
 ├── results.json                # output of the comparison
@@ -160,7 +187,7 @@ notebook in `desktop/` is the original coursework and is kept in Arabic as it wa
 
 ```bash
 pip install -r requirements.txt
-streamlit run app.py                # web version
+streamlit run app.py                # web version (leaderboard needs a GITHUB_TOKEN secret)
 python analysis.py                  # recompute the comparison table
 python desktop/fire_rescue_gui.py   # desktop version (requires Tkinter)
 ```
