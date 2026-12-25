@@ -119,6 +119,9 @@ class FireRescue:
                     all(dfs(self.exit, p, self.size, open_cell)[0] for p in self.people)):
                 break
 
+        # رقم ثابت لكل شخص (P1..Pn) عشان اللي بيتنقذ ما يغيّرش أرقام الباقيين
+        self.ids = {p: i + 1 for i, p in enumerate(sorted(self.people))}
+
         self.fire = {fire_start}
         self.robot = self.exit
         self.carrying = False

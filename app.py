@@ -1,17 +1,17 @@
 """نسخة الويب من لعبة روبوت الإنقاذ من الحريق - واجهة Streamlit عربية."""
 
 import json
-import os
+import pathlib
 import time
 
 import streamlit as st
-import streamlit.components.v1 as components
 
 from game import ALGORITHMS, LEVELS, MOVES, FireRescue, RescueAgent, neighbors
 
-LEVEL_AR = {'Easy': 'سهل', 'Medium': 'متوسط', 'Hard': 'صعب'}
-
 st.set_page_config(page_title="روبوت الإنقاذ من الحريق", page_icon="🚒", layout="wide")
+
+LEVEL_AR = {'Easy': 'سهل', 'Medium': 'متوسط', 'Hard': 'صعب'}
+RESULTS = pathlib.Path(__file__).with_name('results.json')
 
 st.markdown("""
 <style>
@@ -36,14 +36,16 @@ h1, h2, h3, h4, p, span, label, div { text-align: right; }
     background: #1b2236; border: 1px solid #2a3352; border-radius: 16px;
     padding: 14px 18px; margin-bottom: 14px;
 }
-.fr-card h4, div[data-testid="stVerticalBlockBorderWrapper"] h4 {
-    margin: 0 0 10px 0; color: #d4af37 !important; font-size: .95rem;
-    font-weight: 700; padding: 0;
-}
-div[data-testid="stVerticalBlockBorderWrapper"] {
+.fr-card h4 { margin: 0 0 10px 0; color: #d4af37; font-size: .95rem; font-weight: 700; }
+
+/* كارت التحكم: بنستخدم كلاس المفتاح اللي Streamlit بيضيفه للكونتينر */
+.st-key-controls {
     background: #1b2236; border: 1px solid #2a3352 !important;
     border-radius: 16px; padding: 14px 18px 16px; margin-bottom: 14px;
 }
+/* لوحة الأسهم لازم تفضل LTR عشان ◀ تفضل شمال و ▶ يمين */
+.st-key-dpad [data-testid="stHorizontalBlock"] { direction: ltr; flex-wrap: nowrap; }
+.st-key-dpad [data-testid="stColumn"] { min-width: 0; }
 
 .fr-board {
     display: grid; gap: 3px; direction: ltr;
@@ -63,8 +65,8 @@ div[data-testid="stVerticalBlockBorderWrapper"] {
 .fr-robot { background: #2f7df6; color: #fff; box-shadow: 0 0 0 2px #d4af37 inset; }
 .fr-path { background: #4b3f72; box-shadow: inset 0 0 0 1px #8b78c9; }
 .fr-eta {
-    position: absolute; bottom: 0; left: 3px; font-size: .55rem;
-    color: #58627d; font-weight: 500; direction: ltr;
+    position: absolute; bottom: 0; left: 3px; font-size: .65rem;
+    color: #7b86a5; font-weight: 500; direction: ltr;
 }
 
 .fr-legend { display: flex; flex-wrap: wrap; gap: 16px; margin: 12px 2px 4px;
@@ -126,9 +128,7 @@ LEGEND = """
 
 
 # ---------------------------------------------------------------- حالة اللعبة
-def new_game(seed=None):
-    if seed is not None:
-        st.session_state.seed = int(seed)
+def new_game():
     st.session_state.game = FireRescue(seed=st.session_state.seed,
                                        **LEVELS[st.session_state.level])
     st.session_state.agent = RescueAgent(st.session_state.algo)
@@ -136,10 +136,16 @@ def new_game(seed=None):
     st.session_state.auto_run = False
 
 
+def next_map():
+    st.session_state.seed = (st.session_state.seed * 7919 + 13) % 10000
+    new_game()
+
+
+st.session_state.setdefault('seed', 3)
+st.session_state.setdefault('level', 'Medium')
+st.session_state.setdefault('algo', 'BFS')
+st.session_state.setdefault('mode', 'يدوي')
 if 'game' not in st.session_state:
-    st.session_state.seed = 3
-    st.session_state.level = 'Medium'
-    st.session_state.algo = 'BFS'
     new_game()
 
 
@@ -148,6 +154,7 @@ def move(key):
     if g.over:
         return
     st.session_state.hint_path = []
+    st.session_state.agent.path = []
     dr, dc = MOVES[key]
     target = (g.robot[0] + dr, g.robot[1] + dc)
     if target not in g.walls and target in neighbors(g.robot, *g.size):
@@ -158,6 +165,7 @@ def wait_turn():
     g = st.session_state.game
     if not g.over:
         st.session_state.hint_path = []
+        st.session_state.agent.path = []
         g.step(g.robot)
 
 
@@ -179,10 +187,6 @@ def agent_step():
         g.step(st.session_state.agent.act(g))
 
 
-def restart_same():
-    new_game(st.session_state.seed)
-
-
 # ---------------------------------------------------------------- رأس الصفحة
 st.markdown("""
 <div>
@@ -197,39 +201,36 @@ st.markdown("""
 c1, c2, c3, c4, c5 = st.columns([1.1, 1, 1.1, 1, 1])
 
 with c1:
-    level = st.selectbox('المستوى', list(LEVELS), index=list(LEVELS).index(st.session_state.level),
-                         format_func=lambda k: LEVEL_AR[k])
+    st.selectbox('المستوى', list(LEVELS), key='level',
+                 format_func=lambda k: LEVEL_AR[k], on_change=new_game)
 with c2:
-    mode = st.selectbox('الوضع', ['يدوي', 'الوكيل يلعب'])
+    st.selectbox('الوضع', ['يدوي', 'الوكيل يلعب'], key='mode')
 with c3:
-    algo = st.selectbox('الخوارزمية', list(ALGORITHMS), index=list(ALGORITHMS).index(st.session_state.algo))
+    st.selectbox('الخوارزمية', list(ALGORITHMS), key='algo', on_change=new_game)
 with c4:
-    seed = st.number_input('رقم الخريطة', min_value=0, max_value=9999,
-                           value=int(st.session_state.seed), step=1)
+    st.number_input('رقم الخريطة', min_value=0, max_value=9999, step=1,
+                    key='seed', on_change=new_game)
 with c5:
     st.write('')
-    if st.button('خريطة جديدة', use_container_width=True):
-        new_game((int(seed) * 7919 + 13) % 10000)
-
-if level != st.session_state.level or algo != st.session_state.algo or int(seed) != st.session_state.seed:
-    st.session_state.level, st.session_state.algo = level, algo
-    new_game(int(seed))
+    st.button('خريطة جديدة', on_click=next_map, use_container_width=True)
 
 game = st.session_state.game
 agent = st.session_state.agent
-agent_mode = mode == 'الوكيل يلعب'
+agent_mode = st.session_state.mode == 'الوكيل يلعب'
 
 # خطوة واحدة تلقائية في وضع الوكيل
 if st.session_state.auto_run and agent_mode and not game.over:
     game.step(agent.act(game))
     st.session_state.hint_path = []
+    if game.over:
+        st.session_state.auto_run = False
+if st.session_state.auto_run and not agent_mode:
+    st.session_state.auto_run = False
 
 
 # ---------------------------------------------------------------- رسم الخريطة
 def board_html(g, path):
     times = g.fire_times()
-    order = sorted(g.people, key=lambda p: (times.get(p, 10 ** 9), p))
-    rank = {p: i + 1 for i, p in enumerate(order)}
     cells = []
     for r in range(g.rows):
         for c in range(g.cols):
@@ -247,7 +248,7 @@ def board_html(g, path):
                 inner = 'EXIT'
             elif pos in g.people:
                 cls += ' fr-person'
-                inner = f'P{rank[pos]}'
+                inner = f'P{g.ids[pos]}'
             elif pos in path:
                 cls += ' fr-path'
             if (pos not in g.walls and pos not in g.fire and pos not in g.people
@@ -265,6 +266,8 @@ with col_board:
     st.markdown(LEGEND, unsafe_allow_html=True)
 
     if game.over:
+        trapped = game.total - game.saved - game.lost
+        extra = f' و{trapped} لسه جوه.' if trapped > 0 else ''
         if game.dead:
             st.markdown('<div class="fr-banner fr-lose">الروبوت اتحرق! جرّب خريطة تانية أو غيّر الخوارزمية.</div>',
                         unsafe_allow_html=True)
@@ -274,52 +277,53 @@ with col_board:
                         unsafe_allow_html=True)
         else:
             st.markdown(f'<div class="fr-banner fr-over">انتهت المهمة — أنقذت {game.saved} '
-                        f'من {game.total} في {game.turn} دور.</div>', unsafe_allow_html=True)
+                        f'من {game.total} في {game.turn} دور{extra}</div>', unsafe_allow_html=True)
 
 with col_side:
     times = game.fire_times()
     left = lambda p: times[p] - game.turn if p in times else None
     order = sorted(game.people, key=lambda p: (times.get(p, 10 ** 9), p))
-    rank = {p: i + 1 for i, p in enumerate(order)}
 
     stats = [
         ('الدور', f'<span class="fr-num">{game.turn}</span> / 300'),
         ('اتنقذوا', f'{game.saved} من {game.total}'),
         ('اتحرقوا', game.lost),
         ('شايل شخص؟', 'أيوه' if game.carrying else 'لأ'),
-        ('الخانات المفحوصة', agent.expanded),
     ]
+    if agent_mode:
+        stats.append(('الخانات المفحوصة', agent.expanded))
     rows = ''.join(f'<div class="fr-stat"><span>{k}</span><span>{v}</span></div>' for k, v in stats)
     st.markdown(f'<div class="fr-card"><h4>الحالة</h4>{rows}</div>', unsafe_allow_html=True)
 
-    with st.container(border=True):
+    with st.container(border=True, key='controls'):
         st.markdown('<div style="color:#d4af37;font-weight:700;font-size:.95rem;margin:0 0 10px 0">التحكم</div>',
                     unsafe_allow_html=True)
-        pad_l, pad_m, pad_r = st.columns(3)
-        with pad_m:
-            st.button('▲', key='up', on_click=move, args=('w',), use_container_width=True,
-                      disabled=agent_mode or game.over)
-        pad_l, pad_m, pad_r = st.columns(3)
-        with pad_l:
-            st.button('◀', key='left', on_click=move, args=('a',), use_container_width=True,
-                      disabled=agent_mode or game.over)
-        with pad_m:
-            st.button('⏸', key='wait', on_click=wait_turn, use_container_width=True,
-                      disabled=agent_mode or game.over)
-        with pad_r:
-            st.button('▶', key='right', on_click=move, args=('d',), use_container_width=True,
-                      disabled=agent_mode or game.over)
-        pad_l, pad_m, pad_r = st.columns(3)
-        with pad_m:
-            st.button('▼', key='down', on_click=move, args=('s',), use_container_width=True,
-                      disabled=agent_mode or game.over)
+        with st.container(key='dpad'):
+            pad_l, pad_m, pad_r = st.columns(3)
+            with pad_m:
+                st.button('▲', key='up', on_click=move, args=('w',), use_container_width=True,
+                          disabled=agent_mode or game.over)
+            pad_l, pad_m, pad_r = st.columns(3)
+            with pad_l:
+                st.button('◀', key='left', on_click=move, args=('a',), use_container_width=True,
+                          disabled=agent_mode or game.over)
+            with pad_m:
+                st.button('⏸', key='wait', on_click=wait_turn, use_container_width=True,
+                          disabled=agent_mode or game.over)
+            with pad_r:
+                st.button('▶', key='right', on_click=move, args=('d',), use_container_width=True,
+                          disabled=agent_mode or game.over)
+            pad_l, pad_m, pad_r = st.columns(3)
+            with pad_m:
+                st.button('▼', key='down', on_click=move, args=('s',), use_container_width=True,
+                          disabled=agent_mode or game.over)
 
         b1, b2 = st.columns(2)
         with b1:
             st.button('مساعدة', key='hint_btn', on_click=show_hint, use_container_width=True,
                       disabled=game.over)
         with b2:
-            st.button('من الأول', key='restart', on_click=restart_same, use_container_width=True)
+            st.button('من الأول', key='restart', on_click=new_game, use_container_width=True)
 
         if agent_mode:
             label = 'وقف' if st.session_state.auto_run else 'شغّل الوكيل'
@@ -327,11 +331,12 @@ with col_side:
                       disabled=game.over and not st.session_state.auto_run)
             st.button('خطوة واحدة', key='step', on_click=agent_step, use_container_width=True,
                       disabled=game.over)
+
     prio = ''
     for p in order:
         eta = left(p)
         when = 'خارج مسار النار' if eta is None else f'النار توصل بعد <b>{eta}</b> دور'
-        prio += f'<div class="fr-prio"><b>P{rank[p]}</b> — {when}</div>'
+        prio += f'<div class="fr-prio"><b>P{game.ids[p]}</b> — {when}</div>'
     if not prio:
         prio = '<div class="fr-prio">مفيش حد جوه.</div>'
     st.markdown(f'<div class="fr-card"><h4>أولوية الإنقاذ</h4>{prio}</div>', unsafe_allow_html=True)
@@ -347,24 +352,22 @@ with col_side:
         unsafe_allow_html=True)
 
 # ---------------------------------------------------------------- كيبورد
+# بنستخدم e.code (مكان الزرار على الكيبورد) مش e.key، عشان يشتغل مع الكيبورد العربي
 KEY_JS = """
 <script>
 (function () {
-  var p = window.parent, d = p.document;
-  if (p.__frKeyBound) return;
-  p.__frKeyBound = true;
-  var map = {ArrowUp: '▲', w: '▲', ArrowDown: '▼', s: '▼', ArrowLeft: '◀', a: '◀',
-             ArrowRight: '▶', d: '▶', ' ': '⏸', x: '⏸', h: 'مساعدة'};
-  p.addEventListener('keydown', function (e) {
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (window.__frKeyBound) return;
+  window.__frKeyBound = true;
+  var map = {ArrowUp: '▲', KeyW: '▲', ArrowDown: '▼', KeyS: '▼', ArrowLeft: '◀', KeyA: '◀',
+             ArrowRight: '▶', KeyD: '▶', Space: '⏸', KeyX: '⏸', KeyH: 'مساعدة'};
+  document.addEventListener('keydown', function (e) {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
     var t = e.target, tag = (t && t.tagName || '').toLowerCase();
     if (tag === 'input' || tag === 'textarea' || tag === 'select' ||
         (t && t.isContentEditable)) return;
-    var key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-    var label = map[key];
+    var label = map[e.code];
     if (!label) return;
-    var buttons = Array.prototype.slice.call(d.querySelectorAll('button'));
-    var hit = buttons.filter(function (b) {
+    var hit = Array.prototype.slice.call(document.querySelectorAll('button')).filter(function (b) {
       return (b.innerText || '').trim() === label && !b.disabled;
     });
     if (!hit.length) return;
@@ -374,7 +377,7 @@ KEY_JS = """
 })();
 </script>
 """
-components.html(KEY_JS, height=0)
+st.html(KEY_JS, unsafe_allow_javascript=True)
 
 # ---------------------------------------------------------------- الشرح
 with st.expander('إزاي اللعبة شغالة؟ (الخوارزميات والـ Agent)'):
@@ -391,19 +394,21 @@ with st.expander('إزاي اللعبة شغالة؟ (الخوارزميات و�
 ميعاد وصول النار لكل خانة (Multi-source BFS).
 
 **DFS** — مكدس LIFO، بيمشي في العمق. مستخدم في التأكد إن كل الأشخاص ممكن الوصول لهم وقت
-توليد الخريطة، وكخيار للروبوت (طرقه أطول ولفّافة).
+توليد الخريطة، وكخيار للروبوت. النسخة هنا بتحسّن العمق: بترجع للخانة لو وصلتها من طريق
+أقصر، عشان الوقت مهم بسبب النار.
 
 **Greedy Best-First** — طابور أولوية بمسافة مانهاتن `h(n)` بس. بيفحص خانات أقل بكتير،
-بس مش بيضمن أقصر طريق.
+بس مش بيضمن أقصر طريق، وممكن يفوّت طريق آمن الـ BFS كان هيلاقيه (لأنه بيقفل الخانة أول
+مرة يشوفها). ده الفرق الطبيعي بينه وبين BFS.
 
 **قرار الوكيل في كل دور.** لو شايل شخص، هدفه باب الخروج. لو مش شايل، بيحسب لكل شخص طريق
 رايح وطريق راجع آمنين من النار، ويبدأ **باللي النار هتوصله الأول** (ولو اتنين متساويين
 يختار الرحلة الأقصر). ولو مفيش هدف آمن، بيرجع ناحية الباب أو يبعد عن النار.
 """)
 
-if os.path.exists('results.json'):
+if RESULTS.exists():
     with st.expander('مقارنة الخوارزميات (100 خريطة، مستوى Medium)'):
-        data = json.load(open('results.json', encoding='utf-8'))
+        data = json.loads(RESULTS.read_text(encoding='utf-8'))
         st.table({name: {'نسبة الإنقاذ %': f"{v['saved_pct']:.1f}",
                          'متوسط الأدوار': f"{v['avg_turns']:.1f}",
                          'متوسط الخانات المفحوصة': f"{v['avg_expanded']:.0f}",
@@ -414,5 +419,3 @@ if os.path.exists('results.json'):
 if st.session_state.auto_run and agent_mode and not game.over:
     time.sleep(0.35)
     st.rerun()
-elif st.session_state.auto_run and game.over:
-    st.session_state.auto_run = False
