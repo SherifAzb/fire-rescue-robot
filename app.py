@@ -113,6 +113,7 @@ html, body, [class*="css"], [data-testid="stAppViewContainer"] {
                    border-radius: 14px; padding: 12px 14px 14px; margin-bottom: 12px; }
 .st-key-dpad [data-testid="stHorizontalBlock"] { flex-wrap: nowrap; gap: .4rem; }
 .st-key-dpad [data-testid="stColumn"] { min-width: 0; }
+.st-key-actions .stButton > button { font-size: .84rem; padding: 0 3px; }
 
 .fr-banner { border-radius: 12px; padding: 11px 14px; font-weight: 600; font-size: .9rem;
              margin: 12px 0 0 0; text-align: center; }
