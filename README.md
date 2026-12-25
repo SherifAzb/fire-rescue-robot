@@ -1,155 +1,173 @@
-# روبوت الإنقاذ من الحريق 🚒
+# Fire Rescue Robot
 
-لعبة على شبكة: مبنى فيه حريق، وروبوت لازم ينقذ الأشخاص المحبوسين واحد واحد قبل ما النار توصلهم.
-المشروع بيستخدم خوارزميات بحث حقيقية (BFS و DFS و Greedy Best-First) في وكيل ذكي بيخطط طريقه بنفسه،
-ومشروع مادة الذكاء الاصطناعي — كلية الحاسبات والذكاء الاصطناعي.
+A grid game where a robot has to rescue trapped people from a burning building, one at a time,
+before the fire reaches them. The robot is a goal-based agent that plans its own routes with
+**BFS**, **DFS** and **Greedy Best-First search**.
 
-**[العب اللعبة أونلاين من هنا](https://fire-rescue-robot.streamlit.app/)** — بتشتغل على الموبايل واللابتوب.
+Built for the Artificial Intelligence course at the Faculty of Computers and Artificial Intelligence.
 
----
-
-## لقطات من اللعبة
-
-| البداية — الروبوت على باب الخروج | مساعدة الوكيل: الطريق الآمن مرسوم |
-|---|---|
-| ![بداية اللعبة](screenshots/01-start.png) | ![طريق الوكيل](screenshots/03-hint.png) |
-
-| الوكيل بيلعب لوحده والنار منتشرة | نهاية المهمة |
-|---|---|
-| ![الوكيل بيلعب](screenshots/04-agent-running.png) | ![نهاية المهمة](screenshots/05-agent-end.png) |
+**Play it online: [fire-rescue-robot.streamlit.app](https://fire-rescue-robot.streamlit.app/)** — runs in
+the browser on desktop and mobile, no installation.
 
 ---
 
-## اللعبة في سطرين
+## Screenshots
 
-الروبوت بيبدأ من باب الخروج، والنار بتبدأ من خانة بعيدة وبتنتشر كل كام دور في الأربع اتجاهات
-(الحيطان بتوقفها). لازم توصل لكل شخص، تشيله، وترجّعه للباب — **واحد واحد** — قبل ما النار توصل له
-أو توصلك. لو الروبوت اتحرق أو خلص الوقت، المهمة بتخلص.
-
-| الرمز | المعنى |
+| Start — the robot begins at the exit door | Hint — the agent's safe route is drawn |
 |---|---|
-| `R` أزرق | الروبوت (وبيبقى `R+P` لما يكون شايل شخص) |
-| `P1..P4` أصفر | شخص محبوس، والرقم ترتيبه في الأولوية |
-| `EXIT` أخضر | باب الخروج |
-| أحمر | نار |
-| رمادي | حيطة |
-| بنفسجي | الطريق اللي الوكيل مقترحه |
+| ![Start of the game](screenshots/01-start.png) | ![Agent hint path](screenshots/03-hint.png) |
+
+| The agent playing, with the fire spreading | End of the mission |
+|---|---|
+| ![Agent playing](screenshots/04-agent-running.png) | ![End of the mission](screenshots/05-agent-end.png) |
 
 ---
 
-## إزاي تلعب
+## The game
 
-**يدوي:** الأسهم أو `W A S D` للحركة، `Space` أو `X` للانتظار دور، `H` تاخد مساعدة من الوكيل
-(يرسم الطريق الآمن)، وزرار «من الأول» يرجّع الخريطة من بدايتها. على الموبايل فيه أزرار على الشاشة.
+A building on a grid. The fire starts in one cell and spreads every few turns in the four directions;
+walls stop it. The robot starts at the exit, must reach each trapped person, pick them up and carry
+them back to the exit — **one at a time** — before the fire reaches them or the robot.
 
-**الوكيل يلعب:** بدّل الوضع لـ «الوكيل يلعب»، اختار الخوارزمية، واضغط «شغّل الوكيل» — هتلاقيه بيلعب
-لوحده خطوة بخطوة، أو «خطوة واحدة» لو عايز تمشي ببطء.
+The mission ends when everyone is rescued, the robot burns, nobody can be rescued safely any more,
+or the 300-turn limit is reached.
 
-**الإعدادات:** المستوى (سهل / متوسط / صعب) بيغيّر عدد الأشخاص وسرعة انتشار النار، ورقم الخريطة
-بيعيد نفس الخريطة بالظبط عشان أي حد يقدر يجرّب نفس الحالة.
+| Symbol | Meaning |
+|---|---|
+| `R` blue | Robot (`R+P` while carrying someone) |
+| `P1`–`P4` yellow | Trapped person, numbered in priority order |
+| `EXIT` green | Exit door |
+| Red | Fire |
+| Grey | Wall |
+| Purple | The route the agent suggests |
+
+Small numbers in the corners are the turn on which the fire reaches that cell.
 
 ---
 
-## الخوارزميات
+## How to play
 
-كل دالة بحث بترجع `(path, expanded)`: الطريق من بعد البداية لحد الهدف (أو `None` لو مفيش طريق)،
-وعدد الخانات اللي الخوارزمية فحصتها.
+**Manual mode.** Move with the arrow keys or `W A S D`, `Space` (or `X`) to wait one turn, and `H` to
+ask the agent for a safe route. On a phone, use the on-screen arrow pad.
 
-| الخوارزمية | استخدامها في اللعبة |
+**Agent mode.** Switch the mode to *Agent*, choose an algorithm, and press *Run agent* to watch it play,
+or *Single step* to advance one turn at a time.
+
+**Settings.**
+
+| Control | Effect |
 |---|---|
-| **BFS** | أقصر طريق آمن للروبوت، وحساب ميعاد وصول النار لكل خانة (Multi-source BFS) |
-| **DFS** | التأكد إن كل الأشخاص ممكن الوصول لهم وقت توليد الخريطة، وكخيار للروبوت |
-| **Greedy Best-First** | طريق سريع بالـ heuristic (مسافة مانهاتن) بفحص خانات أقل |
+| Level | Easy (3 people, slow fire), Medium (4 people), Hard (6 people, fast fire) |
+| Algorithm | Which search the agent uses: BFS, DFS or Greedy |
+| Map seed | Regenerates the same map, so a case can be reproduced or compared |
+| New map | Jumps to a fresh map |
 
-**BFS** طابور FIFO، فبيضمن أقصر طريق. **DFS** مكدس LIFO، بيمشي في العمق وطرقه أطول.
-**Greedy** طابور أولوية حسب `h(n)` بس، فبيفحص خانات أقل بكتير بس مش بيضمن أقصر طريق.
+---
 
-### الوكيل (PEAS)
+## Algorithms
 
-- **Performance:** عدد الأشخاص اللي اتنقذوا، إن الروبوت ما يتحرقش، وعدد خطوات أقل.
-- **Environment:** شبكة فيها حيطان ونار وأشخاص وباب خروج — Fully Observable، Deterministic، Dynamic.
-- **Actuators:** فوق / تحت / يمين / شمال، أو الانتظار.
-- **Sensors:** الوكيل شايف الخريطة كلها.
-- **النوع:** Goal-based Agent، بيشتغل في حلقة **Sense → Think → Act** كل دور.
+Every search function returns `(path, expanded)`: the cells from the step after the start to the goal
+(`None` if there is no route), and how many cells the algorithm examined.
 
-قرار الوكيل: لو شايل شخص، هدفه باب الخروج. لو مش شايل، بيحسب لكل شخص طريق رايح وطريق راجع
-آمنين من النار، ويبدأ **باللي النار هتوصله الأول** (ولو اتنين متساويين يختار الرحلة الأقصر).
-ولو مفيش هدف آمن، بيرجع ناحية الباب أو يبعد عن النار.
+| Algorithm | Where it is used in the game |
+|---|---|
+| **BFS** | The robot's shortest safe route, and the arrival time of the fire at every cell (multi-source BFS) |
+| **DFS** | Checking that every person is reachable when a map is generated, and as an option for the robot |
+| **Greedy Best-First** | A fast route using only the Manhattan heuristic `h(n)` |
 
-### مقارنة الخوارزميات
+**BFS** uses a FIFO queue, so it guarantees the shortest path. **DFS** uses a LIFO stack and goes deep,
+so its routes are longer. **Greedy** uses a priority queue on `h(n)` alone: it expands far fewer cells
+but does not guarantee the shortest path.
 
-النتايج دي مش تقديرية: `analysis.py` بيلعب 100 خريطة (نفس الخرائط لكل خوارزمية، مستوى Medium)
-وبيحسب المتوسطات، والناتج محفوظ في `results.json`.
+### The agent (PEAS)
 
-| الخوارزمية | نسبة الإنقاذ | متوسط الأدوار | متوسط الخانات المفحوصة |
+- **Performance:** people rescued, robot alive, fewer steps.
+- **Environment:** a grid with walls, fire, people and an exit — fully observable, deterministic, dynamic.
+- **Actuators:** move up / down / left / right, or wait.
+- **Sensors:** the agent sees the whole map.
+- **Agent type:** goal-based, running the **Sense → Think → Act** loop every turn.
+
+Each turn: if it is carrying someone, the goal is the exit. Otherwise it computes an outbound and a
+return route for every person, keeps only the pairs that are safe from the fire, and goes for the
+person the fire reaches first (the shortest trip breaks ties). If no safe target exists, it retreats
+towards the exit or moves away from the fire.
+
+### Comparison
+
+These numbers are not estimates. `analysis.py` plays 100 maps per algorithm on the same seeds at Medium
+level and averages the results; the output is stored in `results.json` and shown inside the app.
+
+| Algorithm | Rescue rate | Avg. turns | Avg. cells expanded |
 |---|---|---|---|
 | BFS | 54.0% | 54.2 | 1,050 |
 | Greedy | 52.5% | 54.3 | 327 |
 | DFS | 33.0% | 67.6 | 2,294 |
 
-BFS أعلى نسبة إنقاذ لأنه بيجيب أقصر طريق. Greedy قريب منه جدًا وبيفحص تلت الخانات بس.
-DFS أضعف هنا لأن طرقه طويلة ولفّافة، والنار بتسبقه.
+BFS rescues the most people because it always finds the shortest safe route. Greedy is almost as good
+while examining about a third of the cells. DFS is weakest here: its routes are long and winding, and
+the fire outruns them.
 
-### ملاحظات على الخوارزميات
+Two properties worth knowing before reading the table as a verdict:
 
-- **DFS** هنا مش DFS الكتاب المدرسي بالحرف: بترجع للخانة تاني لو وصلتها من طريق أقصر،
-  عشان الوقت مهم بسبب النار. عشان كده عدد الخانات المفحوصة بيزيد.
-- **Greedy** مش كامل: بيقفل الخانة أول مرة يشوفها، فممكن يفوّت طريق آمن الـ BFS كان هيلاقيه.
-  ده الفرق الطبيعي بينه وبين BFS، وواضح في جدول المقارنة.
-- اللعبة بتخلص كمان لو الروبوت قعد 300 دور من غير ما يخلص، أو لو مبقاش فيه حد ينفع يتنقذ بأمان.
+- **DFS here is depth-improving.** It revisits a cell when it reaches it by a shorter route, because
+  time matters once the fire is spreading. That is why its expanded-cell count is high.
+- **Greedy is incomplete under fire deadlines.** It closes a cell the first time it sees it, so it can
+  miss a safe route that BFS would find. That trade-off is the point of the comparison.
 
 ---
 
-## إزاي المشروع اتبني
+## How it was built
 
-المشروع بدأ **notebook** فيه الخوارزميات واللعبة والتحليل، وبعده **واجهة Tkinter** للديسكتوب.
-النسخة اللي على النت نسخة ويب من نفس المحرك بالظبط، لأن Tkinter مش بيشتغل على السيرفر.
+The project started as a **Jupyter notebook** holding the algorithms, the game and the analysis, then
+gained a **Tkinter** desktop interface. The online version is the same engine behind a web interface,
+because Tkinter cannot run on a server.
 
-1. **المحرك (`game.py`)** — نفس كود الـ notebook منقول زي ما هو: نفس `bfs` و `dfs` و `greedy`،
-   ونفس كلاس `FireRescue` وكلاس `RescueAgent`، من غير أي حاجة خاصة بالرسم.
-2. **الواجهة (`app.py`)** — Streamlit بالعربي (RTL) وبنفس ألوان نسخة الديسكتوب، والخريطة بتترسم
-   HTML/CSS بدل matplotlib عشان تبقى أسرع وأوضح.
-3. **التحليل (`analysis.py`)** — بيلعب 100 خريطة بكل خوارزمية ويحفظ النتايج في `results.json`،
-   واللعبة نفسها بتقرا الملف ده وتعرض الجدول.
+1. **Engine (`game.py`)** — the notebook code moved across unchanged: `bfs`, `dfs`, `greedy`, the
+   `FireRescue` game class and the `RescueAgent` class, with the drawing removed.
+2. **Web interface (`app.py`)** — Streamlit, with the same colour palette as the desktop version. The
+   board is drawn in HTML/CSS instead of matplotlib, so it stays fast and sharp in the browser.
+3. **Analysis (`analysis.py`)** — plays 100 maps per algorithm and writes `results.json`, which the app
+   reads for its comparison table.
 
-النسختين بيستخدموا نفس قواعد اللعبة بالظبط: نفس انتشار النار، نفس حساب ميعاد وصول النار، نفس
-أولويات الإنقاذ، ونفس عدّاد الخانات المفحوصة.
+Both versions share the same rules: the same fire spread, the same fire-arrival timing, the same rescue
+priorities and the same expanded-cell counter.
 
 ```
 fire-rescue-robot/
-├── app.py                     # نسخة الويب (Streamlit)
-├── game.py                    # محرك اللعبة + BFS / DFS / Greedy
-├── analysis.py                # مقارنة الخوارزميات على 100 خريطة
-├── results.json               # نتيجة المقارنة
-├── screenshots/               # لقطات من اللعبة
+├── app.py                      # web version (Streamlit)
+├── game.py                     # game engine + BFS / DFS / Greedy
+├── analysis.py                 # algorithm comparison over 100 maps
+├── results.json                # output of the comparison
+├── screenshots/                # screenshots used above
 ├── desktop/
-│   ├── fire_rescue_robot.ipynb    # الـ notebook الأصلي (شرح + تحليل + لعبة)
-│   └── fire_rescue_gui.py         # نسخة الديسكتوب (Tkinter)
+│   ├── fire_rescue_robot.ipynb # original notebook (Arabic: explanation, analysis, game)
+│   └── fire_rescue_gui.py      # original desktop version (Tkinter)
 └── requirements.txt
 ```
 
-**الفرق بين النسختين:** `desktop/fire_rescue_gui.py` هي نسخة الديسكتوب (Tkinter) وبتشتغل محليًا
-بـ `python desktop/fire_rescue_gui.py`. و `app.py` هي نسخة الويب اللي شغالة أونلاين.
+**Which version is which:** `desktop/fire_rescue_gui.py` is the desktop game (Tkinter), run locally with
+`python desktop/fire_rescue_gui.py`. `app.py` is the web version that runs on the link above. The
+notebook in `desktop/` is the original coursework and is kept in Arabic as it was submitted.
 
 ---
 
-## تشغيل محلي
+## Run it locally
 
 ```bash
 pip install -r requirements.txt
-streamlit run app.py          # نسخة الويب
-python analysis.py            # إعادة حساب جدول المقارنة
-python desktop/fire_rescue_gui.py   # نسخة الديسكتوب (محتاجة Tkinter)
+streamlit run app.py                # web version
+python analysis.py                  # recompute the comparison table
+python desktop/fire_rescue_gui.py   # desktop version (requires Tkinter)
 ```
 
 ---
 
-## الفريق
+## Team
 
-مشروع مادة الذكاء الاصطناعي — عمل التيم كله:
+Course project, built by all five of us:
 
-- سما داود
-- ريوان باسم
-- شريف أيمن
-- طه أشرف
-- سلمى محمد
+- Sama Dawood
+- Rewan Basem
+- Sherif Ayman
+- Taha Ashraf
+- Salma Mohamed

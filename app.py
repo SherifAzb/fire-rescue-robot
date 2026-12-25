@@ -1,4 +1,4 @@
-"""نسخة الويب من لعبة روبوت الإنقاذ من الحريق - واجهة Streamlit عربية."""
+"""Fire Rescue Robot - Streamlit web version of the AI course project."""
 
 import json
 import pathlib
@@ -8,47 +8,44 @@ import streamlit as st
 
 from game import ALGORITHMS, LEVELS, MOVES, FireRescue, RescueAgent, neighbors
 
-st.set_page_config(page_title="روبوت الإنقاذ من الحريق", page_icon="🚒", layout="wide")
+st.set_page_config(page_title="Fire Rescue Robot", page_icon="🚒", layout="wide")
 
-LEVEL_AR = {'Easy': 'سهل', 'Medium': 'متوسط', 'Hard': 'صعب'}
 RESULTS = pathlib.Path(__file__).with_name('results.json')
 
 st.markdown("""
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 
 html, body, [class*="css"], [data-testid="stAppViewContainer"] {
-    font-family: 'Tajawal', 'Segoe UI', sans-serif;
+    font-family: 'Inter', -apple-system, 'Segoe UI', sans-serif;
 }
-[data-testid="stAppViewContainer"], .stApp { direction: rtl; background: #0f1424; }
+[data-testid="stAppViewContainer"], .stApp { background: #0f1424; }
 [data-testid="stHeader"] { background: transparent; height: 0; }
 [data-testid="stToolbar"] { display: none; }
 [data-testid="stDecoration"] { display: none; }
 .block-container { padding-top: 1.6rem; padding-bottom: 3rem; max-width: 1180px; }
 
-h1, h2, h3, h4, p, span, label, div { text-align: right; }
-
-.fr-title { font-size: 2.1rem; font-weight: 800; color: #eef0f6; margin: 0; line-height: 1.3; }
+.fr-title { font-size: 2.1rem; font-weight: 800; color: #eef0f6; margin: 0; line-height: 1.25;
+            letter-spacing: -.02em; }
 .fr-sub { color: #98a2c0; font-size: .95rem; margin: .35rem 0 0 0; }
-.fr-team { color: #d4af37; font-size: .85rem; margin: .4rem 0 1.2rem 0; }
+.fr-team { color: #d4af37; font-size: .85rem; margin: .45rem 0 1.2rem 0; letter-spacing: .2px; }
 
 .fr-card {
     background: #1b2236; border: 1px solid #2a3352; border-radius: 16px;
     padding: 14px 18px; margin-bottom: 14px;
 }
-.fr-card h4 { margin: 0 0 10px 0; color: #d4af37; font-size: .95rem; font-weight: 700; }
+.fr-card h4 { margin: 0 0 10px 0; color: #d4af37; font-size: .78rem; font-weight: 700;
+              text-transform: uppercase; letter-spacing: .08em; }
 
-/* كارت التحكم: بنستخدم كلاس المفتاح اللي Streamlit بيضيفه للكونتينر */
 .st-key-controls {
     background: #1b2236; border: 1px solid #2a3352 !important;
     border-radius: 16px; padding: 14px 18px 16px; margin-bottom: 14px;
 }
-/* لوحة الأسهم لازم تفضل LTR عشان ◀ تفضل شمال و ▶ يمين */
-.st-key-dpad [data-testid="stHorizontalBlock"] { direction: ltr; flex-wrap: nowrap; }
+.st-key-dpad [data-testid="stHorizontalBlock"] { flex-wrap: nowrap; }
 .st-key-dpad [data-testid="stColumn"] { min-width: 0; }
 
 .fr-board {
-    display: grid; gap: 3px; direction: ltr;
+    display: grid; gap: 3px;
     background: #2a3352; padding: 8px; border-radius: 16px;
     border: 1px solid #d4af37; box-shadow: 0 12px 30px rgba(0,0,0,.45);
 }
@@ -66,7 +63,7 @@ h1, h2, h3, h4, p, span, label, div { text-align: right; }
 .fr-path { background: #4b3f72; box-shadow: inset 0 0 0 1px #8b78c9; }
 .fr-eta {
     position: absolute; bottom: 0; left: 3px; font-size: .65rem;
-    color: #7b86a5; font-weight: 500; direction: ltr;
+    color: #7b86a5; font-weight: 500;
 }
 
 .fr-legend { display: flex; flex-wrap: wrap; gap: 16px; margin: 12px 2px 4px;
@@ -81,13 +78,13 @@ h1, h2, h3, h4, p, span, label, div { text-align: right; }
 .fr-lg-path { background: #4b3f72; }
 
 .fr-stat { display: flex; justify-content: space-between; padding: 5px 0;
-           border-bottom: 1px dashed #2a3352; font-size: .92rem; }
+           border-bottom: 1px dashed #2a3352; font-size: .9rem; }
 .fr-stat:last-child { border-bottom: 0; }
 .fr-stat span:first-child { color: #98a2c0; }
 .fr-stat span:last-child { color: #eef0f6; font-weight: 700; }
 .fr-num { color: #d4af37; }
 
-.fr-banner { border-radius: 12px; padding: 12px 16px; font-weight: 700; margin: 12px 0 0 0; }
+.fr-banner { border-radius: 12px; padding: 12px 16px; font-weight: 600; margin: 12px 0 0 0; }
 .fr-win { background: rgba(31,138,99,.18); border: 1px solid #1f8a63; color: #7fe0b4; }
 .fr-lose { background: rgba(229,57,53,.15); border: 1px solid #e53935; color: #ff9b98; }
 .fr-over { background: rgba(212,175,55,.12); border: 1px solid #d4af37; color: #e7cf88; }
@@ -96,11 +93,11 @@ h1, h2, h3, h4, p, span, label, div { text-align: right; }
 .fr-prio b { color: #e6c35c; }
 
 .fr-key { display: inline-block; background: #0f1424; border: 1px solid #2a3352;
-          border-radius: 6px; padding: 1px 7px; margin: 0 3px; font-size: .8rem; color: #d4af37; }
+          border-radius: 6px; padding: 1px 7px; margin: 0 3px 0 0; font-size: .78rem; color: #d4af37; }
 
 .stButton > button {
     background: #1b2236; color: #eef0f6; border: 1px solid #2a3352;
-    border-radius: 10px; font-weight: 700; font-family: 'Tajawal', sans-serif;
+    border-radius: 10px; font-weight: 600; font-family: 'Inter', sans-serif;
     transition: all .12s ease;
 }
 .stButton > button:hover { border-color: #d4af37; color: #d4af37; background: #222b45; }
@@ -117,17 +114,17 @@ div[data-testid="stSelectbox"] label, div[data-testid="stNumberInput"] label {
 
 LEGEND = """
 <div class="fr-legend">
-  <span><i class="fr-lg fr-lg-wall"></i>حيطة</span>
-  <span><i class="fr-lg fr-lg-fire"></i>نار</span>
-  <span><i class="fr-lg fr-lg-person"></i>شخص محبوس</span>
-  <span><i class="fr-lg fr-lg-robot"></i>الروبوت</span>
-  <span><i class="fr-lg fr-lg-exit"></i>باب الخروج</span>
-  <span><i class="fr-lg fr-lg-path"></i>الطريق المقترح</span>
+  <span><i class="fr-lg fr-lg-wall"></i>Wall</span>
+  <span><i class="fr-lg fr-lg-fire"></i>Fire</span>
+  <span><i class="fr-lg fr-lg-person"></i>Trapped person</span>
+  <span><i class="fr-lg fr-lg-robot"></i>Robot</span>
+  <span><i class="fr-lg fr-lg-exit"></i>Exit</span>
+  <span><i class="fr-lg fr-lg-path"></i>Suggested path</span>
 </div>
 """
 
 
-# ---------------------------------------------------------------- حالة اللعبة
+# ---------------------------------------------------------------- game state
 def new_game():
     st.session_state.game = FireRescue(seed=st.session_state.seed,
                                        **LEVELS[st.session_state.level])
@@ -144,7 +141,7 @@ def next_map():
 st.session_state.setdefault('seed', 3)
 st.session_state.setdefault('level', 'Medium')
 st.session_state.setdefault('algo', 'BFS')
-st.session_state.setdefault('mode', 'يدوي')
+st.session_state.setdefault('mode', 'Manual')
 if 'game' not in st.session_state:
     new_game()
 
@@ -187,38 +184,37 @@ def agent_step():
         g.step(st.session_state.agent.act(g))
 
 
-# ---------------------------------------------------------------- رأس الصفحة
+# ---------------------------------------------------------------- header
 st.markdown("""
 <div>
-  <p class="fr-title">روبوت الإنقاذ من الحريق</p>
-  <p class="fr-sub">مشروع مادة الذكاء الاصطناعي — وكيل ذكي بيخطط طريقه جوه مبنى ولعان،
-  باستخدام BFS و DFS و Greedy Best-First.</p>
-  <p class="fr-team">سما داود · ريوان باسم · شريف أيمن · طه أشرف · سلمى محمد</p>
+  <p class="fr-title">Fire Rescue Robot</p>
+  <p class="fr-sub">Artificial Intelligence course project — a goal-based agent that plans its way
+  through a burning building with BFS, DFS and Greedy Best-First search.</p>
+  <p class="fr-team">Sama Dawood · Rewan Basem · Sherif Ayman · Taha Ashraf · Salma Mohamed</p>
 </div>
 """, unsafe_allow_html=True)
 
-# ---------------------------------------------------------------- الإعدادات
+# ---------------------------------------------------------------- settings
 c1, c2, c3, c4, c5 = st.columns([1.1, 1, 1.1, 1, 1])
 
 with c1:
-    st.selectbox('المستوى', list(LEVELS), key='level',
-                 format_func=lambda k: LEVEL_AR[k], on_change=new_game)
+    st.selectbox('Level', list(LEVELS), key='level', on_change=new_game)
 with c2:
-    st.selectbox('الوضع', ['يدوي', 'الوكيل يلعب'], key='mode')
+    st.selectbox('Mode', ['Manual', 'Agent'], key='mode')
 with c3:
-    st.selectbox('الخوارزمية', list(ALGORITHMS), key='algo', on_change=new_game)
+    st.selectbox('Algorithm', list(ALGORITHMS), key='algo', on_change=new_game)
 with c4:
-    st.number_input('رقم الخريطة', min_value=0, max_value=9999, step=1,
+    st.number_input('Map seed', min_value=0, max_value=9999, step=1,
                     key='seed', on_change=new_game)
 with c5:
     st.write('')
-    st.button('خريطة جديدة', on_click=next_map, use_container_width=True)
+    st.button('New map', on_click=next_map, use_container_width=True)
 
 game = st.session_state.game
 agent = st.session_state.agent
-agent_mode = st.session_state.mode == 'الوكيل يلعب'
+agent_mode = st.session_state.mode == 'Agent'
 
-# خطوة واحدة تلقائية في وضع الوكيل
+# one automatic step while the agent plays
 if st.session_state.auto_run and agent_mode and not game.over:
     game.step(agent.act(game))
     st.session_state.hint_path = []
@@ -228,7 +224,7 @@ if st.session_state.auto_run and not agent_mode:
     st.session_state.auto_run = False
 
 
-# ---------------------------------------------------------------- رسم الخريطة
+# ---------------------------------------------------------------- board
 def board_html(g, path):
     times = g.fire_times()
     cells = []
@@ -267,17 +263,16 @@ with col_board:
 
     if game.over:
         trapped = game.total - game.saved - game.lost
-        extra = f' و{trapped} لسه جوه.' if trapped > 0 else ''
+        extra = f' {trapped} left inside.' if trapped > 0 else ''
         if game.dead:
-            st.markdown('<div class="fr-banner fr-lose">الروبوت اتحرق! جرّب خريطة تانية أو غيّر الخوارزمية.</div>',
-                        unsafe_allow_html=True)
+            st.markdown('<div class="fr-banner fr-lose">The robot burned. Try another map '
+                        'or a different algorithm.</div>', unsafe_allow_html=True)
         elif game.saved == game.total:
-            st.markdown(f'<div class="fr-banner fr-win">المهمة خلصت — أنقذت كل الأشخاص '
-                        f'({game.saved} من {game.total}) في {game.turn} دور.</div>',
-                        unsafe_allow_html=True)
+            st.markdown(f'<div class="fr-banner fr-win">Mission complete — all {game.total} '
+                        f'people rescued in {game.turn} turns.</div>', unsafe_allow_html=True)
         else:
-            st.markdown(f'<div class="fr-banner fr-over">انتهت المهمة — أنقذت {game.saved} '
-                        f'من {game.total} في {game.turn} دور{extra}</div>', unsafe_allow_html=True)
+            st.markdown(f'<div class="fr-banner fr-over">Mission over — rescued {game.saved} of '
+                        f'{game.total} in {game.turn} turns.{extra}</div>', unsafe_allow_html=True)
 
 with col_side:
     times = game.fire_times()
@@ -285,18 +280,19 @@ with col_side:
     order = sorted(game.people, key=lambda p: (times.get(p, 10 ** 9), p))
 
     stats = [
-        ('الدور', f'<span class="fr-num">{game.turn}</span> / 300'),
-        ('اتنقذوا', f'{game.saved} من {game.total}'),
-        ('اتحرقوا', game.lost),
-        ('شايل شخص؟', 'أيوه' if game.carrying else 'لأ'),
+        ('Turn', f'<span class="fr-num">{game.turn}</span> / 300'),
+        ('Rescued', f'{game.saved} of {game.total}'),
+        ('Lost', game.lost),
+        ('Carrying', 'Yes' if game.carrying else 'No'),
     ]
     if agent_mode:
-        stats.append(('الخانات المفحوصة', agent.expanded))
+        stats.append(('Nodes expanded', agent.expanded))
     rows = ''.join(f'<div class="fr-stat"><span>{k}</span><span>{v}</span></div>' for k, v in stats)
-    st.markdown(f'<div class="fr-card"><h4>الحالة</h4>{rows}</div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="fr-card"><h4>Status</h4>{rows}</div>', unsafe_allow_html=True)
 
     with st.container(border=True, key='controls'):
-        st.markdown('<div style="color:#d4af37;font-weight:700;font-size:.95rem;margin:0 0 10px 0">التحكم</div>',
+        st.markdown('<div style="color:#d4af37;font-weight:700;font-size:.78rem;'
+                    'text-transform:uppercase;letter-spacing:.08em;margin:0 0 10px 0">Controls</div>',
                     unsafe_allow_html=True)
         with st.container(key='dpad'):
             pad_l, pad_m, pad_r = st.columns(3)
@@ -320,46 +316,46 @@ with col_side:
 
         b1, b2 = st.columns(2)
         with b1:
-            st.button('مساعدة', key='hint_btn', on_click=show_hint, use_container_width=True,
+            st.button('Hint', key='hint_btn', on_click=show_hint, use_container_width=True,
                       disabled=game.over)
         with b2:
-            st.button('من الأول', key='restart', on_click=new_game, use_container_width=True)
+            st.button('Restart', key='restart', on_click=new_game, use_container_width=True)
 
         if agent_mode:
-            label = 'وقف' if st.session_state.auto_run else 'شغّل الوكيل'
+            label = 'Pause' if st.session_state.auto_run else 'Run agent'
             st.button(label, key='auto_btn', on_click=toggle_auto, use_container_width=True,
                       disabled=game.over and not st.session_state.auto_run)
-            st.button('خطوة واحدة', key='step', on_click=agent_step, use_container_width=True,
+            st.button('Single step', key='step', on_click=agent_step, use_container_width=True,
                       disabled=game.over)
 
     prio = ''
     for p in order:
         eta = left(p)
-        when = 'خارج مسار النار' if eta is None else f'النار توصل بعد <b>{eta}</b> دور'
+        when = 'outside the fire path' if eta is None else f'fire reaches in <b>{eta}</b> turns'
         prio += f'<div class="fr-prio"><b>P{game.ids[p]}</b> — {when}</div>'
     if not prio:
-        prio = '<div class="fr-prio">مفيش حد جوه.</div>'
-    st.markdown(f'<div class="fr-card"><h4>أولوية الإنقاذ</h4>{prio}</div>', unsafe_allow_html=True)
+        prio = '<div class="fr-prio">Nobody left inside.</div>'
+    st.markdown(f'<div class="fr-card"><h4>Rescue priority</h4>{prio}</div>', unsafe_allow_html=True)
 
     st.markdown(
-        '<div class="fr-card"><h4>الكيبورد</h4>'
-        '<div class="fr-prio"><span class="fr-key">↑</span><span class="fr-key">W</span> فوق · '
-        '<span class="fr-key">↓</span><span class="fr-key">S</span> تحت</div>'
-        '<div class="fr-prio"><span class="fr-key">←</span><span class="fr-key">A</span> شمال · '
-        '<span class="fr-key">→</span><span class="fr-key">D</span> يمين</div>'
-        '<div class="fr-prio"><span class="fr-key">Space</span> انتظار · '
-        '<span class="fr-key">H</span> مساعدة</div></div>',
+        '<div class="fr-card"><h4>Keyboard</h4>'
+        '<div class="fr-prio"><span class="fr-key">↑</span><span class="fr-key">W</span> up &nbsp;·&nbsp; '
+        '<span class="fr-key">↓</span><span class="fr-key">S</span> down</div>'
+        '<div class="fr-prio"><span class="fr-key">←</span><span class="fr-key">A</span> left &nbsp;·&nbsp; '
+        '<span class="fr-key">→</span><span class="fr-key">D</span> right</div>'
+        '<div class="fr-prio"><span class="fr-key">Space</span> wait &nbsp;·&nbsp; '
+        '<span class="fr-key">H</span> hint</div></div>',
         unsafe_allow_html=True)
 
-# ---------------------------------------------------------------- كيبورد
-# بنستخدم e.code (مكان الزرار على الكيبورد) مش e.key، عشان يشتغل مع الكيبورد العربي
+# ---------------------------------------------------------------- keyboard
+# Uses e.code (physical key position) so it also works on a non-Latin keyboard layout.
 KEY_JS = """
 <script>
 (function () {
   if (window.__frKeyBound) return;
   window.__frKeyBound = true;
   var map = {ArrowUp: '▲', KeyW: '▲', ArrowDown: '▼', KeyS: '▼', ArrowLeft: '◀', KeyA: '◀',
-             ArrowRight: '▶', KeyD: '▶', Space: '⏸', KeyX: '⏸', KeyH: 'مساعدة'};
+             ArrowRight: '▶', KeyD: '▶', Space: '⏸', KeyX: '⏸', KeyH: 'Hint'};
   document.addEventListener('keydown', function (e) {
     if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
     var t = e.target, tag = (t && t.tagName || '').toLowerCase();
@@ -379,43 +375,44 @@ KEY_JS = """
 """
 st.html(KEY_JS, unsafe_allow_javascript=True)
 
-# ---------------------------------------------------------------- الشرح
-with st.expander('إزاي اللعبة شغالة؟ (الخوارزميات والـ Agent)'):
+# ---------------------------------------------------------------- explainer
+with st.expander('How the game works (algorithms and the agent)'):
     st.markdown("""
-**فكرة اللعبة.** مبنى على شبكة، فيه حريق بيبدأ من خانة واحدة وينتشر كل `fire_delay` دور
-في الأربع اتجاهات، والحيطان بتوقف النار. الروبوت بيبدأ من باب الخروج، ولازم يوصل لكل شخص
-ويرجّعه للباب **واحد واحد** قبل ما النار توصلهم أو توصله.
+**The game.** A building on a grid, with one fire that spreads every `fire_delay` turns in the four
+directions; walls stop it. The robot starts at the exit door and has to reach each trapped person
+and carry them back **one at a time** before the fire reaches them or the robot.
 
-**الوكيل (PEAS).** الأداء: عدد الأشخاص اللي اتنقذوا وعدد الخطوات. البيئة: شبكة فيها حيطان
-ونار وأشخاص وباب خروج. المتحركات: فوق/تحت/يمين/شمال أو انتظار. الحساسات: الوكيل شايف
-الخريطة كلها (Fully Observable). النوع: **Goal-based Agent** بيشتغل في حلقة **Sense → Think → Act**.
+**The agent (PEAS).** Performance: people rescued, robot alive, fewer steps. Environment: a grid with
+walls, fire, people and an exit. Actuators: move up / down / left / right, or wait. Sensors: the agent
+sees the whole map (fully observable). Type: **goal-based agent** running **Sense → Think → Act**.
 
-**BFS** — طابور FIFO، بيضمن أقصر طريق. مستخدم في حاجتين: أقصر طريق آمن للروبوت، وحساب
-ميعاد وصول النار لكل خانة (Multi-source BFS).
+**BFS** — FIFO queue, so it guarantees the shortest path. Used twice: the robot's shortest safe route,
+and the arrival time of the fire at every cell (multi-source BFS).
 
-**DFS** — مكدس LIFO، بيمشي في العمق. مستخدم في التأكد إن كل الأشخاص ممكن الوصول لهم وقت
-توليد الخريطة، وكخيار للروبوت. النسخة هنا بتحسّن العمق: بترجع للخانة لو وصلتها من طريق
-أقصر، عشان الوقت مهم بسبب النار.
+**DFS** — LIFO stack, goes deep. Used to confirm that every person is reachable when a map is
+generated, and as an option for the robot. This version is depth-improving: it revisits a cell when it
+reaches it by a shorter route, because time matters once the fire is spreading.
 
-**Greedy Best-First** — طابور أولوية بمسافة مانهاتن `h(n)` بس. بيفحص خانات أقل بكتير،
-بس مش بيضمن أقصر طريق، وممكن يفوّت طريق آمن الـ BFS كان هيلاقيه (لأنه بيقفل الخانة أول
-مرة يشوفها). ده الفرق الطبيعي بينه وبين BFS.
+**Greedy Best-First** — priority queue on the Manhattan heuristic `h(n)` only. It expands far fewer
+cells, but it does not guarantee the shortest path, and it can miss a safe route that BFS would find,
+because it closes a cell the first time it sees it. That trade-off is the point of the comparison.
 
-**قرار الوكيل في كل دور.** لو شايل شخص، هدفه باب الخروج. لو مش شايل، بيحسب لكل شخص طريق
-رايح وطريق راجع آمنين من النار، ويبدأ **باللي النار هتوصله الأول** (ولو اتنين متساويين
-يختار الرحلة الأقصر). ولو مفيش هدف آمن، بيرجع ناحية الباب أو يبعد عن النار.
+**The agent's decision each turn.** Carrying someone: the goal is the exit. Not carrying: for every
+person it computes an outbound and a return route that are both safe from the fire, then goes for the
+one the fire reaches first (shortest trip breaks ties). With no safe target it retreats towards the
+exit or away from the fire.
 """)
 
 if RESULTS.exists():
-    with st.expander('مقارنة الخوارزميات (100 خريطة، مستوى Medium)'):
+    with st.expander('Algorithm comparison (100 maps, Medium level)'):
         data = json.loads(RESULTS.read_text(encoding='utf-8'))
-        st.table({name: {'نسبة الإنقاذ %': f"{v['saved_pct']:.1f}",
-                         'متوسط الأدوار': f"{v['avg_turns']:.1f}",
-                         'متوسط الخانات المفحوصة': f"{v['avg_expanded']:.0f}",
-                         'مرات احتراق الروبوت': str(v['deaths'])}
+        st.table({name: {'Saved %': f"{v['saved_pct']:.1f}",
+                         'Avg turns': f"{v['avg_turns']:.1f}",
+                         'Avg nodes expanded': f"{v['avg_expanded']:.0f}",
+                         'Robot deaths': str(v['deaths'])}
                   for name, v in data.items()})
 
-# ---------------------------------------------------------------- تشغيل تلقائي
+# ---------------------------------------------------------------- auto play
 if st.session_state.auto_run and agent_mode and not game.over:
     time.sleep(0.35)
     st.rerun()
