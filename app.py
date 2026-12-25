@@ -6,7 +6,6 @@ import pathlib
 import time
 
 import streamlit as st
-import streamlit.components.v1 as components
 
 import leaderboard as lb
 from game import ALGORITHMS, LEVELS, MOVES, FireRescue, RescueAgent, neighbors
@@ -374,7 +373,7 @@ def agent_step():
 
 # sound effects and keyboard shortcuts: a tiny same-origin frame that loads sfx.js
 SFX_SRC = 'https://cdn.jsdelivr.net/gh/SherifAzb/fire-rescue-robot@main/static/sfx.js'
-components.html(f'<script src="{SFX_SRC}"></script>', height=1)
+st.html(f'<script src="{SFX_SRC}"></script>', unsafe_allow_javascript=True)
 
 # ---------------------------------------------------------------- header
 st.markdown("""

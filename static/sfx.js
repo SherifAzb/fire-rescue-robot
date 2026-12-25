@@ -1,7 +1,15 @@
 (function () {
-  var p;
-  try { p = window.parent; if (!p.document) return; } catch (e) { return; }
-  var S = p.__frLive || (p.__frLive = { ctx: null, muted: false, last: null });
+  // the state lives either in this document (st.html) or in the parent (component frame)
+  var doc = document, win = window;
+  try {
+    if (!doc.querySelector('[data-fr-state]') && window.parent && window.parent.document
+        && window.parent.document.querySelector('[data-fr-state]')) {
+      doc = window.parent.document; win = window.parent;
+    }
+  } catch (e) {}
+  if (win.__frLive && win.__frLive.bound) { return; }
+  var S = win.__frLive || (win.__frLive = { ctx: null, muted: false, last: null });
+  S.bound = true;
 
   function unlock() {
     try {
@@ -13,7 +21,7 @@
     } catch (e) {}
   }
   ['pointerdown', 'touchstart', 'keydown', 'click'].forEach(function (ev) {
-    try { p.document.addEventListener(ev, unlock, true); } catch (e) {}
+    try { doc.addEventListener(ev, unlock, true); } catch (e) {}
   });
 
   function tone(freq, at, dur, type, gain, sweep) {
@@ -52,7 +60,7 @@
   }
 
   function readState() {
-    var el = p.document.querySelector('[data-fr-state]');
+    var el = doc.querySelector('[data-fr-state]');
     if (!el) return null;
     var d = el.dataset;
     return {
@@ -87,7 +95,7 @@
       clearTimeout(timer);
       timer = setTimeout(check, 40);
     });
-    obs.observe(p.document.body, {
+    obs.observe(doc.body, {
       childList: true, subtree: true, attributes: true,
       attributeFilter: ['data-turn', 'data-saved', 'data-lost', 'data-over', 'data-hint',
                         'data-muted', 'data-carry']
@@ -98,13 +106,13 @@
   var keys = { ArrowUp: '▲', KeyW: '▲', ArrowDown: '▼', KeyS: '▼', ArrowLeft: '◀', KeyA: '◀',
                ArrowRight: '▶', KeyD: '▶', Space: '⏸', KeyX: '⏸', KeyH: 'Hint', KeyM: 'mute' };
   try {
-    p.document.addEventListener('keydown', function (e) {
+    doc.addEventListener('keydown', function (e) {
       if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
       var t = e.target, tag = ((t && t.tagName) || '').toLowerCase();
       if (tag === 'input' || tag === 'textarea' || tag === 'select' || (t && t.isContentEditable)) return;
       var label = keys[e.code];
       if (!label) return;
-      var hit = Array.prototype.slice.call(p.document.querySelectorAll('button')).filter(function (b) {
+      var hit = Array.prototype.slice.call(doc.querySelectorAll('button')).filter(function (b) {
         var txt = (b.innerText || '').trim();
         if (label === 'mute') return txt === '🔊' || txt === '🔇';
         return txt === label && !b.disabled;
