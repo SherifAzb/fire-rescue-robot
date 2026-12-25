@@ -71,7 +71,11 @@ h1 { font-size:1.7rem; margin:0; letter-spacing:-.03em;
 .card h4 { margin:0 0 8px; color:#8b95b3; font-size:.66rem; font-weight:700; text-transform:uppercase; letter-spacing:.1em; }
 
 .dpad { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-bottom:8px; }
-.dpad button:first-child { grid-column:2; }
+#up { grid-column:2; grid-row:1; }
+#left { grid-column:1; grid-row:2; }
+#wait { grid-column:2; grid-row:2; }
+#right { grid-column:3; grid-row:2; }
+#down { grid-column:2; grid-row:3; }
 .actions { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; }
 button { background:#1a2338; color:#eef1f8; border:1px solid #2a3552; border-radius:12px;
          font-weight:600; font-family:inherit; font-size:.9rem; min-height:46px; cursor:pointer;
@@ -106,6 +110,7 @@ button:disabled { color:#4d566f; border-color:#1d2537; background:#141b2b; curso
 .lb-note { color:#5c6683; font-size:.68rem; margin-top:8px; line-height:1.35; }
 
 .save { display:flex; gap:8px; margin-top:10px; }
+.save[hidden] { display:none; }
 .save input { flex:1; background:#151c2e; color:#eef1f8; border:1px solid #2a3552;
               border-radius:10px; padding:9px 10px; font-size:15px; font-family:inherit; }
 .kbd { display:flex; flex-wrap:wrap; gap:4px 12px; font-size:.74rem; color:#8b95b3; }

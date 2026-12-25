@@ -6,9 +6,15 @@ before the fire reaches them. The robot is a goal-based agent that plans its own
 
 Built for the Artificial Intelligence course at the Faculty of Computers and Artificial Intelligence.
 
-**Play it online: [fire-rescue-robot.streamlit.app](https://fire-rescue-robot.streamlit.app/)** — runs in
-the browser on desktop and on a phone, no installation. The layout is built around a 390×844 screen
-(iPhone 13): the board, the full control pad and the action buttons fit on one screen without scrolling.
+**Play it online: [sherifazb.github.io/fire-rescue-robot](https://sherifazb.github.io/fire-rescue-robot/)**
+— the fast version, a single HTML page. Keyboard control (arrows / `W A S D`, `Space` to wait, `H` for a
+hint, `R` to restart, `N` for a new map, `M` for sound), sound effects and instant moves with no server
+round trip.
+
+The same game also runs as a Streamlit app:
+[fire-rescue-robot.streamlit.app](https://fire-rescue-robot.streamlit.app/), which is where a score is
+saved to the shared leaderboard. Both layouts are built around a 390×844 screen (iPhone 13): the board,
+the full control pad and the action buttons fit on one screen without scrolling.
 
 ---
 
