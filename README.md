@@ -7,14 +7,14 @@ before the fire reaches them. The robot is a goal-based agent that plans its own
 Built for the Artificial Intelligence course at the Faculty of Computers and Artificial Intelligence.
 
 **Play it online: [sherifazb.github.io/fire-rescue-robot](https://sherifazb.github.io/fire-rescue-robot/)**
-— the fast version, a single HTML page. Keyboard control (arrows / `W A S D`, `Space` to wait, `H` for a
-hint, `R` to restart, `N` for a new map, `M` for sound), sound effects and instant moves with no server
-round trip.
 
-The same game also runs as a Streamlit app:
-[fire-rescue-robot.streamlit.app](https://fire-rescue-robot.streamlit.app/), which is where a score is
-saved to the shared leaderboard. Both layouts are built around a 390×844 screen (iPhone 13): the board,
-the full control pad and the action buttons fit on one screen without scrolling.
+One HTML page, no build step and no server round trip. Keyboard control (arrows / `W A S D`, `Space` to
+wait, `H` for a hint, `R` to restart, `N` for a new map, `M` for sound), sound effects and instant moves.
+The layout is built around a 390×844 screen (iPhone 13): the board, the full control pad and the action
+buttons fit on one screen without scrolling.
+
+An earlier Streamlit version of the same game is kept in the repo (`app.py`) for the course write-up, but
+the page above is the game.
 
 ---
 
@@ -83,21 +83,21 @@ have a short sound. They are generated in Python as small WAV clips and played b
 there are no audio files in the repository and nothing extra to load. Browsers only allow sound after
 the page has been touched, so the first tap on a button starts it; the 🔊 button mutes everything.
 
-**Leaderboard.** When a mission ends, type your name and press *Save score*. The score is
+**Leaderboard.** When a mission ends, type your name and press *Save*. The score is
 
 ```
 points = people rescued × 1000 + (300 − turns) × 5 + 250 if the robot survived
 ```
 
-and the entry keeps your name, points, people rescued, turns, level and mode. Entries are written to
+and the entry keeps your name, points, people rescued, turns, level and mode. Pressing *Save* posts the
+result to a small Google Apps Script endpoint (`apps-script/Code.gs` in this repo), which appends it to
 [`scores.json`](https://github.com/SherifAzb/fire-rescue-leaderboard/blob/main/scores.json) in a separate
-public repository through the GitHub API, so the table is shared by everyone who plays and survives app
-restarts and redeploys — it is real storage, not a placeholder. The app reads the same file to show the
-top six. If GitHub cannot be reached the card says so and the result stays on the screen; nothing is
-faked.
+public repository through the GitHub API. The page reads that same file for the top six.
 
-The app needs one secret for this, `GITHUB_TOKEN`, with contents write access to that repository.
-Without it the leaderboard shows as offline and the game still plays.
+The GitHub token is stored in the Apps Script's script properties, so it is never in the page or in this
+repository. The endpoint rejects nonsense (empty names, impossible turn counts, impossible scores) and
+ignores the same result posted twice in a minute. If the endpoint cannot be reached the card says so and
+the game still plays.
 
 ---
 

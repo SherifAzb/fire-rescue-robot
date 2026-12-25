@@ -206,6 +206,7 @@ button:disabled { color:#4d566f; border-color:#1d2537; background:#141b2b; curso
           <input id="pname" maxlength="16" placeholder="Type your name">
           <button id="save">Save</button>
         </div>
+        <div class="lb-note" id="savemsg"></div>
         <div class="lb-note">Scores are saved to a public GitHub file, so they stay after the app restarts.</div>
       </div>
       <div class="card kbd">
@@ -225,7 +226,9 @@ button:disabled { color:#4d566f; border-color:#1d2537; background:#141b2b; curso
                  Medium: { people: 4, wall: 0.22, delay: 7 },
                  Hard: { people: 6, wall: 0.22, delay: 5 } };
   var SCORES_URL = 'https://raw.githubusercontent.com/SherifAzb/fire-rescue-leaderboard/main/scores.json';
-  var STREAMLIT = 'https://fire-rescue-robot.streamlit.app/';
+  // Apps Script web app: appends the score to scores.json server-side.
+  // The GitHub token lives in the script's properties, never in this page.
+  var ENDPOINT = 'https://script.google.com/macros/s/AKfycbxlDOxl0eU_Nd0ODDzuc5m1i6cYo9J6u0JxnBH-f2_Cv-FLpwse-jfUXeUB1XtLQZV3/exec';
 
   // ---- seeded random (mulberry32) so a seed always rebuilds the same map
   function rng(seed) {
@@ -515,6 +518,7 @@ button:disabled { color:#4d566f; border-color:#1d2537; background:#141b2b; curso
     stopAuto();
     savedKey = null;
     $('savebox').hidden = true;
+    $('savemsg').textContent = '';
     render();
   }
   function nextMap() {
@@ -584,8 +588,7 @@ button:disabled { color:#4d566f; border-color:#1d2537; background:#141b2b; curso
       else if (g.saved === g.total) { cls2 = 'win'; msg = 'Mission complete — all ' + g.total + ' people rescued in ' + g.turn + ' turns. Score ' + pts + '.'; }
       else { cls2 = 'over'; msg = 'Mission over — rescued ' + g.saved + ' of ' + g.total + ' in ' + g.turn + ' turns. Score ' + pts + '.' + extra; }
       bannerEl.innerHTML = '<div class="banner ' + cls2 + '">' + msg + '</div>';
-      var k2 = [$('seed').value, $('level').value, $('algo').value, $('mode').value, g.turn, g.saved, g.lost].join('|');
-      if (savedKey !== k2) { $('savebox').hidden = false; }
+      if (savedKey !== gameKey()) { $('savebox').hidden = false; }
     } else {
       bannerEl.innerHTML = '';
       $('savebox').hidden = true;
@@ -648,11 +651,10 @@ button:disabled { color:#4d566f; border-color:#1d2537; background:#141b2b; curso
   // ---------------------------------------------------------------- leaderboard
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) {
     return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-  function loadBoard() {
-    fetch(SCORES_URL + '?t=' + Date.now(), { cache: 'no-store' })
-      .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (data) {
-        var rows = (data && data.scores) || [];
+  var boardRows = [], savedRow = null;
+  function renderBoard() {
+        var rows = boardRows.slice();
+        if (savedRow && !rows.some(function (r) { return r.ts === savedRow.ts; })) { rows.push(savedRow); }
         rows.sort(function (a, b) { return (b.points || 0) - (a.points || 0) || (a.turns || 999) - (b.turns || 999); });
         lbEl.innerHTML = rows.length ? rows.slice(0, 6).map(function (r, i) {
           return '<div class="lb-row"><span class="lb-rank">' + (i + 1) + '</span>' +
@@ -661,20 +663,53 @@ button:disabled { color:#4d566f; border-color:#1d2537; background:#141b2b; curso
             (r.turns || 0) + ' turns · ' + esc(r.level || '') + '</span></span>' +
             '<span class="lb-pts">' + (r.points || 0) + '</span></div>';
         }).join('') : '<div class="lb-row"><span class="lb-rank">–</span><span class="lb-sub">No scores yet. Finish a game and be the first.</span><span></span></div>';
-      })
+  }
+  function loadBoard() {
+    fetch(SCORES_URL + '?t=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (data) { boardRows = (data && data.scores) || []; renderBoard(); })
       .catch(function () {
-        lbEl.innerHTML = '<div class="lb-row"><span class="lb-rank">–</span><span class="lb-sub">Leaderboard is offline right now.</span><span></span></div>';
+        if (!boardRows.length && !savedRow) {
+          lbEl.innerHTML = '<div class="lb-row"><span class="lb-rank">–</span><span class="lb-sub">Leaderboard is offline right now.</span><span></span></div>';
+        }
       });
+  }
+  function gameKey() {
+    return [$('seed').value, $('level').value, $('algo').value, $('mode').value,
+            game.turn, game.saved, game.lost].join('|');
   }
   function saveScore() {
     var name = ($('pname').value || '').trim().slice(0, 16);
     if (!name) { $('pname').focus(); return; }
-    var q = new URLSearchParams({
-      name: name, points: String(pointsOf(game)), saved: String(game.saved),
-      total: String(game.total), turns: String(game.turn), level: $('level').value,
-      mode: $('mode').value, algo: $('algo').value, from: 'fast'
+    var btn = $('save'), msg = $('savemsg');
+    var payload = {
+      name: name, points: pointsOf(game), saved: game.saved, total: game.total,
+      turns: game.turn, level: $('level').value, mode: $('mode').value, algo: $('algo').value
+    };
+    btn.disabled = true;
+    btn.textContent = 'Saving…';
+    msg.textContent = '';
+    fetch(ENDPOINT, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload)
+    }).then(function (r) { return r.json(); }).then(function (res) {
+      if (!res || !res.ok) { throw new Error((res && res.error) || 'rejected'); }
+      savedKey = gameKey();
+      $('savebox').hidden = true;
+      btn.disabled = false;
+      btn.textContent = 'Save';
+      msg.textContent = 'Saved to the leaderboard.';
+      savedRow = res.row || { name: name, points: payload.points, saved: payload.saved,
+                              total: payload.total, turns: payload.turns, level: payload.level,
+                              ts: Math.floor(Date.now() / 1000) };
+      renderBoard();
+      loadBoard();
+    }).catch(function (e) {
+      btn.disabled = false;
+      btn.textContent = 'Save';
+      msg.textContent = 'Could not save (' + e.message + '). Try again.';
     });
-    window.open(STREAMLIT + '?' + q.toString(), '_blank');
   }
 
   // ---------------------------------------------------------------- wiring
