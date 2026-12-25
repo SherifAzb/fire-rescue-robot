@@ -430,6 +430,52 @@ st.markdown("""
 </div>
 """, unsafe_allow_html=True)
 
+# ---------------------------------------------------------------- fast version link
+FAST_URL = 'https://sherifazb.github.io/fire-rescue-robot/game.html'
+st.markdown(
+    '<div class="fr-card" style="display:flex;justify-content:space-between;align-items:center;'
+    'gap:10px;flex-wrap:wrap">'
+    '<span style="color:#b9c2da;font-size:.85rem">Keyboard control and instant moves: play the fast '
+    'version.</span>'
+    f'<a href="{FAST_URL}" target="_blank" style="background:#1a2338;border:1px solid #d4af37;'
+    'color:#f0d27a;border-radius:10px;padding:8px 14px;font-weight:700;text-decoration:none;'
+    'font-size:.85rem;white-space:nowrap">Play the fast version →</a></div>',
+    unsafe_allow_html=True)
+
+# a score handed over from the fast version (?from=fast&name=...&points=...)
+QP = st.query_params
+if QP.get('from') == 'fast' and QP.get('name'):
+    try:
+        incoming = {'name': ' '.join(str(QP.get('name', '')).split())[:16],
+                    'points': int(QP.get('points', 0)),
+                    'saved': int(QP.get('saved', 0)),
+                    'total': int(QP.get('total', 0)),
+                    'turns': int(QP.get('turns', 0)),
+                    'level': str(QP.get('level', 'Medium'))[:10],
+                    'mode': str(QP.get('mode', 'Manual'))[:10],
+                    'algo': str(QP.get('algo', 'BFS'))[:10],
+                    'ts': int(time.time())}
+    except (TypeError, ValueError):
+        incoming = None
+    if incoming and incoming['name']:
+        st.markdown(
+            f'<div class="fr-card"><h4>Score from the fast version</h4>'
+            f'<div style="color:#eef1f8;font-weight:600">{html_escape(incoming["name"])} — '
+            f'{incoming["points"]} points</div>'
+            f'<div class="lb-sub">{incoming["saved"]}/{incoming["total"]} rescued · '
+            f'{incoming["turns"]} turns · {html_escape(incoming["level"])}</div></div>',
+            unsafe_allow_html=True)
+        if st.button('Save this score to the leaderboard', key='save_incoming'):
+            rows, err = lb.add(incoming, github_token())
+            if err:
+                st.error('Could not save the score (' + err + '). Try again in a moment.')
+            else:
+                st.session_state.lb_rows = rows
+                st.session_state.lb_err = None
+                st.query_params.clear()
+                st.success('Saved to the leaderboard.')
+                st.rerun()
+
 # ---------------------------------------------------------------- settings
 with st.container(key='settings'):
     c1, c2, c3, c4 = st.columns([1, 1, 1, 1])
