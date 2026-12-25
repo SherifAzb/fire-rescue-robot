@@ -1,9 +1,13 @@
 """Fire Rescue Robot - Streamlit web version of the AI course project."""
 
+import io
 import json
+import math
 import os
 import pathlib
+import struct
 import time
+import wave
 
 import streamlit as st
 
@@ -174,6 +178,9 @@ html, body, [class*="css"], [data-testid="stAppViewContainer"] {
 .lb-me { background: rgba(212,175,55,.10); border-bottom-color: transparent; }
 .lb-note { color: #5c6683; font-size: .68rem; margin-top: 8px; line-height: 1.35; }
 
+[data-testid="stAudio"], .stAudio { display: none !important; height: 0 !important;
+                                    margin: 0 !important; padding: 0 !important; }
+
 /* ---------------------------------------------------------------- widgets */
 .stButton > button {
     background: #1a2338; color: #eef1f8; border: 1px solid #2a3552;
@@ -261,6 +268,44 @@ LEGEND = """
   <span><i class="fr-lg fr-lg-path"></i>Path</span>
 </div>
 """
+
+
+# ---------------------------------------------------------------- sound
+# Short sounds are synthesised into small WAV clips (no audio files to load).
+SOUND_SEQ = {
+    'move': [(392, 0.05), (300, 0.05)],
+    'pickup': [(523, 0.06), (700, 0.07)],
+    'rescue': [(659, 0.08), (880, 0.08), (1175, 0.14)],
+    'lost': [(300, 0.12), (170, 0.20)],
+    'hint': [(988, 0.05)],
+    'win': [(523, 0.10), (659, 0.10), (784, 0.10), (1047, 0.20)],
+    'lose': [(392, 0.15), (196, 0.30)],
+}
+SND_RATE = 22050
+
+
+@st.cache_data
+def make_sound(kind):
+    frames = bytearray()
+    for freq, dur in SOUND_SEQ[kind]:
+        n = int(SND_RATE * dur)
+        for i in range(n):
+            env = min(1.0, i / (SND_RATE * 0.008), (n - i) / (SND_RATE * 0.02))
+            frames += struct.pack('<h', int(20000 * env * math.sin(2 * math.pi * freq * i / SND_RATE)))
+    buf = io.BytesIO()
+    with wave.open(buf, 'wb') as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(SND_RATE)
+        w.writeframes(bytes(frames))
+    return buf.getvalue()
+
+
+def play(kind):
+    """Render a hidden, self-playing audio element for this rerun."""
+    if st.session_state.get('muted'):
+        return
+    st.audio(make_sound(kind), format='audio/wav', autoplay=True)
 
 
 # ---------------------------------------------------------------- game state
@@ -371,10 +416,6 @@ def agent_step():
         g.step(st.session_state.agent.act(g))
 
 
-# sound effects and keyboard shortcuts: a tiny same-origin frame that loads sfx.js
-SFX_SRC = 'https://cdn.jsdelivr.net/gh/SherifAzb/fire-rescue-robot@main/static/sfx.js'
-st.html(f'<script src="{SFX_SRC}"></script>', unsafe_allow_javascript=True)
-
 # ---------------------------------------------------------------- header
 st.markdown("""
 <div>
@@ -476,6 +517,22 @@ def game_panel():
 
     st.markdown(hud_html(game, agent_mode, agent, st.session_state.muted,
                          len(st.session_state.hint_path)), unsafe_allow_html=True)
+
+    prev = st.session_state.get('snd')
+    cur = (game.turn, game.saved, game.lost, game.over, game.carrying,
+           len(st.session_state.hint_path))
+    if prev is not None:
+        if cur[3] and not prev[3]:
+            play('win' if game.saved >= game.total else 'lose')
+        elif game.saved > prev[1]:
+            play('rescue')
+        elif game.lost > prev[2]:
+            play('lost')
+        elif cur[5] > prev[5]:
+            play('hint')
+        elif game.turn > prev[0]:
+            play('pickup' if game.carrying != prev[4] else 'move')
+    st.session_state.snd = cur
 
     col_board, col_side = st.columns([2.35, 1], gap='large')
 
@@ -598,14 +655,6 @@ def game_panel():
                     if st.form_submit_button('Save score', use_container_width=True):
                         submit_score(name, game, game_key)
 
-        st.markdown(
-            '<div class="fr-card fr-desktop-only"><h4>Keyboard</h4>'
-            '<div class="fr-kbd">'
-            '<span><i>↑</i><i>W</i>up</span><span><i>↓</i><i>S</i>down</span>'
-            '<span><i>←</i><i>A</i>left</span><span><i>→</i><i>D</i>right</span>'
-            '<span><i>Space</i>wait</span><span><i>H</i>hint</span><span><i>M</i>sound</span>'
-            '</div></div>',
-            unsafe_allow_html=True)
 
     if st.session_state.auto_run and agent_mode and not game.over:
         time.sleep(0.25)

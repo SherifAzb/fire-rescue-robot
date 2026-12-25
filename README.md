@@ -52,9 +52,9 @@ Small numbers in the corners are the turn on which the fire reaches that cell.
 
 ## How to play
 
-**Manual mode.** Move with the arrow keys or `W A S D`, `Space` (or `X`) to wait one turn, `H` to ask
-the agent for a safe route, and `M` to mute the sound. On a phone, use the on-screen arrow pad and the
-🔊 button beside *New map*.
+**Manual mode.** Use the arrow pad: up, down, left, right, and the pause button in the middle to wait a
+turn without moving. *Hint* asks the agent for a safe route, *New map* jumps to a fresh building, and the
+🔊 button beside it turns the sound off and on.
 
 **Agent mode.** Switch the mode to *Agent*, choose an algorithm, and press *Run agent* to watch it play,
 or *Single step* to advance one turn at a time.
@@ -73,9 +73,9 @@ or *Single step* to advance one turn at a time.
 ## Sound and the leaderboard
 
 **Sound.** Moving, picking someone up, a rescue, a person lost to the fire, the win and the loss each
-have a short sound. They are synthesised in the browser with the Web Audio API, so there are no audio
-files to download and nothing to load. Browsers block audio until the page has been touched, so the
-first tap or key press turns it on; the 🔊 button (or `M`) mutes everything.
+have a short sound. They are generated in Python as small WAV clips and played by the app itself, so
+there are no audio files in the repository and nothing extra to load. Browsers only allow sound after
+the page has been touched, so the first tap on a button starts it; the 🔊 button mutes everything.
 
 **Leaderboard.** When a mission ends, type your name and press *Save score*. The score is
 
