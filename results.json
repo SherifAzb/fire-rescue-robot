@@ -1,0 +1,20 @@
+{
+  "BFS": {
+    "saved_pct": 54.0,
+    "avg_turns": 54.2,
+    "avg_expanded": 1050.0,
+    "deaths": 0
+  },
+  "DFS": {
+    "saved_pct": 33.0,
+    "avg_turns": 67.6,
+    "avg_expanded": 2294.1,
+    "deaths": 0
+  },
+  "Greedy": {
+    "saved_pct": 52.5,
+    "avg_turns": 54.3,
+    "avg_expanded": 327.0,
+    "deaths": 0
+  }
+}
