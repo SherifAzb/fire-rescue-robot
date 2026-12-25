@@ -330,8 +330,8 @@ with col_side:
     prio = ''
     for p in order:
         eta = left(p)
-        when = 'خارج مسار النار' if eta is None else f'النار توصل بعد {eta} دور'
-        prio += f'<div class="fr-prio"><b>P{rank[p]}</b> — صف {p[0] + 1}، عمود {p[1] + 1} — {when}</div>'
+        when = 'خارج مسار النار' if eta is None else f'النار توصل بعد <b>{eta}</b> دور'
+        prio += f'<div class="fr-prio"><b>P{rank[p]}</b> — {when}</div>'
     if not prio:
         prio = '<div class="fr-prio">مفيش حد جوه.</div>'
     st.markdown(f'<div class="fr-card"><h4>أولوية الإنقاذ</h4>{prio}</div>', unsafe_allow_html=True)
