@@ -7,7 +7,8 @@ before the fire reaches them. The robot is a goal-based agent that plans its own
 Built for the Artificial Intelligence course at the Faculty of Computers and Artificial Intelligence.
 
 **Play it online: [fire-rescue-robot.streamlit.app](https://fire-rescue-robot.streamlit.app/)** — runs in
-the browser on desktop and mobile, no installation.
+the browser on desktop and on a phone, no installation. The layout is built around a 390×844 screen
+(iPhone 13): the board, the full control pad and the action buttons fit on one screen without scrolling.
 
 ---
 
@@ -20,6 +21,10 @@ the browser on desktop and mobile, no installation.
 | The agent playing, with the fire spreading | End of the mission |
 |---|---|
 | ![Agent playing](screenshots/04-agent-running.png) | ![End of the mission](screenshots/05-agent-end.png) |
+
+On a phone (iPhone 13, 390×844): the board, the control pad and the action buttons fit on one screen.
+
+<img src="screenshots/mobile-top.png" width="290" alt="Fire Rescue Robot on an iPhone 13">
 
 ---
 
